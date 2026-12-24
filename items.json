@@ -140,6 +140,20 @@
       "added": "2026-12-24"
     },
     {
+      "id": "tahady-twfeer",
+      "title": "تحدي التوفير — الحصالة الذكية",
+      "desc": "موقعي: تطبيق تحدي التوفير — الحصالة الذكية (النسخة الحيّة).",
+      "url": "https://tahadytwfeer.ai.studio/",
+      "category": "apps",
+      "tags": [
+        "توفير",
+        "حصالة",
+        "تطبيق",
+        "موقعي"
+      ],
+      "added": "2026-12-24"
+    },
+    {
       "id": "teacher-assistant",
       "title": "أسيست المعلم — منظم الدروس والمالية",
       "desc": "موقعي: منظم مواعيد ومدفوعات وتقارير للمعلمين.",
@@ -160,7 +174,6 @@
       "desc": "تطبيق امتحانات تفاعلي على Vercel.",
       "url": "https://kodyexamlv1.vercel.app",
       "category": "apps",
-      "repo": "https://github.com/mohamedsharara/kody-exam",
       "tags": [
         "امتحانات",
         "توفاس",
@@ -178,20 +191,6 @@
       "tags": [
         "امتحانات",
         "توفاس",
-        "ويب"
-      ],
-      "added": "2026-12-24"
-    },
-    {
-      "id": "programming-exam",
-      "title": "امتحان أساسيات البرمجة",
-      "desc": "امتحان أساسيات البرمجة — نسخة ويب.",
-      "url": "https://mohamedsharara.github.io/kody-exam/",
-      "category": "apps",
-      "repo": "https://github.com/mohamedsharara/kody-exam",
-      "tags": [
-        "برمجة",
-        "امتحان",
         "ويب"
       ],
       "added": "2026-12-24"
@@ -318,18 +317,6 @@
       "added": "2026-12-24"
     },
     {
-      "id": "repo-kody-exam",
-      "title": "kody-exam",
-      "desc": "كود تطبيق الامتحانات (أساسيات البرمجة / كودي توفاس).",
-      "url": "https://github.com/mohamedsharara/kody-exam",
-      "category": "repos",
-      "tags": [
-        "مستودع",
-        "امتحانات"
-      ],
-      "added": "2026-12-24"
-    },
-    {
       "id": "repo-exam",
       "title": "exam",
       "desc": "كود نسخة الويب من تطبيق كودي توفاس.",
@@ -394,7 +381,7 @@
     {
       "id": "repo-saving-challenge",
       "title": "saving-challenge",
-      "desc": "تطبيق «تحدي التوفير — الحصالة الذكية» (نسخة Capacitor).",
+      "desc": "كود نسخة قديمة من «تحدي التوفير» — النسخة الحيّة على tahadytwfeer.ai.studio.",
       "url": "https://github.com/mohamedsharara/saving-challenge",
       "category": "repos",
       "tags": [
@@ -407,7 +394,7 @@
     {
       "id": "repo-tahadysaving004",
       "title": "tahadysaving004",
-      "desc": "تطبيق «تحدي التوفير — الحصالة الذكية» (نسخة أندرويد).",
+      "desc": "كود نسخة أندرويد قديمة من «تحدي التوفير» — النسخة الحيّة على tahadytwfeer.ai.studio.",
       "url": "https://github.com/mohamedsharara/tahadysaving004",
       "category": "repos",
       "tags": [
@@ -420,7 +407,7 @@
     {
       "id": "repo-tahadysav4",
       "title": "TahadySav4",
-      "desc": "تطبيق «تحدي التوفير — الحصالة الذكية» (نسخة سابقة).",
+      "desc": "كود نسخة سابقة من «تحدي التوفير» — النسخة الحيّة على tahadytwfeer.ai.studio.",
       "url": "https://github.com/mohamedsharara/TahadySav4",
       "category": "repos",
       "tags": [
