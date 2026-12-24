@@ -42,9 +42,10 @@
     {
       "id": "sharara-platform",
       "title": "منصة شرارة العلم",
-      "desc": "منصة تعليمية: شرح ومراجعات نهائية وبنوك أسئلة.",
+      "desc": "منصة أ. محمد حسن لمادة تكنولوجيا المعلومات والاتصالات: شرح أونلاين وامتحانات. من الصفحة الرئيسية توصل للمراجعة النهائية وبنوك الأسئلة لكل صف (أولى وتانية وثالثة إعدادي).",
       "url": "https://sharara-platform-production.up.railway.app",
       "category": "platforms",
+      "image": "shots/sharara-platform.webp",
       "tags": [
         "تعليم",
         "منصة",
@@ -56,9 +57,10 @@
     {
       "id": "elm-platform",
       "title": "منصة مِداد",
-      "desc": "منصة لتدريس اللغة العربية.",
+      "desc": "منصة «مداد» لتدريس اللغة العربية مع الأستاذة إيمان شرارة — شرح أونلاين. الطالب بيدخل برقم الموبايل اللي سجل بيه.",
       "url": "https://elm-platform-production.up.railway.app",
       "category": "platforms",
+      "image": "shots/elm-platform.webp",
       "tags": [
         "لغة عربية",
         "منصة",
@@ -69,9 +71,10 @@
     {
       "id": "grade4-questions",
       "title": "بنك أسئلة تكنولوجيا — رابعة ابتدائي ترم أول",
-      "desc": "١٠٨ سؤال (٤٣ اختيار من متعدد + ٦٥ صح/خطأ) مع إظهار الإجابة والتنقّل.",
+      "desc": "بنك أسئلة تكنولوجيا المعلومات للصف الرابع الابتدائي — الترم الأول. ١٠٨ سؤال (٤٣ اختيار من متعدد + ٦٥ صح/خطأ)، بتختار إجابتك وتظهر الإجابة الصح، وتتنقّل بين الأقسام.",
       "url": "https://mohamedsharara.github.io/kody-tech-grade4-questions/",
       "category": "quizzes",
+      "image": "shots/grade4-questions.webp",
       "repo": "https://github.com/mohamedsharara/kody-tech-grade4-questions",
       "tags": [
         "رابعة ابتدائي",
@@ -84,9 +87,10 @@
     {
       "id": "review-grade7-ict",
       "title": "مراجعة نهائية تكنولوجيا — أولى إعدادي",
-      "desc": "١٧٥ سؤال: ٦٩ صح/خطأ + ٢٤ اختيار من متعدد + ٨٢ مقالي، مع الإجابات.",
+      "desc": "مراجعة نهائية لمادة تكنولوجيا المعلومات والاتصالات — الصف الأول الإعدادي، الترم الأول ٢٠٢٦/٢٠٢٧. بنك الأسئلة كامل: ١٧٥ سؤال (٦٩ صح/خطأ + ٢٤ اختيار من متعدد + ٨٢ مقالي). الإجابة تظهر بعد ما تختار، والمقالي فيه مربع تكتب فيه إجابتك وزرار «اعرض الإجابة».",
       "url": "https://mohamedsharara.github.io/exams/review1.html",
       "category": "quizzes",
+      "image": "shots/review-grade7-ict.webp",
       "repo": "https://github.com/mohamedsharara/exams",
       "tags": [
         "أولى إعدادي",
@@ -99,9 +103,10 @@
     {
       "id": "review-grade8-ict",
       "title": "مراجعة نهائية تكنولوجيا — تانية إعدادي",
-      "desc": "١٥٧ سؤال: ٦٥ صح/خطأ + ٢٢ اختيار من متعدد + ٧٠ مقالي، مع الإجابات.",
+      "desc": "مراجعة نهائية لمادة تكنولوجيا المعلومات والاتصالات — الصف الثاني الإعدادي، الترم الأول ٢٠٢٦/٢٠٢٧. بنك الأسئلة كامل: ١٥٧ سؤال (٦٥ صح/خطأ + ٢٢ اختيار من متعدد + ٧٠ مقالي). الإجابة تظهر بعد الاختيار، والمقالي فيه مربع تكتب فيه إجابتك وزرار «اعرض الإجابة».",
       "url": "https://mohamedsharara.github.io/exams/review2.html",
       "category": "quizzes",
+      "image": "shots/review-grade8-ict.webp",
       "repo": "https://github.com/mohamedsharara/exams",
       "tags": [
         "تانية إعدادي",
@@ -114,9 +119,10 @@
     {
       "id": "exam-grade7-computer",
       "title": "امتحان الحاسب الآلي — أولى إعدادي",
-      "desc": "امتحان تدريبي على بنك أسئلة الحاسب الآلي.",
+      "desc": "امتحان تدريبي على بنك أسئلة الحاسب الآلي — الصف الأول الإعدادي. ١٢ سؤال في ٢٤ درجة: ٥ صح/غلط + ٥ اختيار من متعدد + سؤالان مقاليان، والأسئلة تُسحب عشوائيًا وبتتغير كل مرة تفتح الصفحة. بعد التسليم تظهر الإجابة النموذجية وتحسب درجتك بنفسك.",
       "url": "https://mohamedsharara.github.io/exams/",
       "category": "quizzes",
+      "image": "shots/exam-grade7-computer.webp",
       "repo": "https://github.com/mohamedsharara/exams",
       "tags": [
         "أولى إعدادي",
@@ -128,9 +134,10 @@
     {
       "id": "exam-grade8-ict",
       "title": "امتحان الكمبيوتر وتكنولوجيا المعلومات — تانية إعدادي",
-      "desc": "امتحان تدريبي على بنك أسئلة الكمبيوتر وتكنولوجيا المعلومات.",
+      "desc": "امتحان تدريبي على بنك أسئلة الكمبيوتر وتكنولوجيا المعلومات — الصف الثاني الإعدادي. ١٢ سؤال في ٢٤ درجة: ٥ صح/غلط + ٥ اختيار من متعدد + سؤالان مقاليان، بأسئلة عشوائية بتتغير كل مرة. بعد التسليم تظهر الإجابة النموذجية وتحسب درجتك بنفسك.",
       "url": "https://mohamedsharara.github.io/exams/grade2.html",
       "category": "quizzes",
+      "image": "shots/exam-grade8-ict.webp",
       "repo": "https://github.com/mohamedsharara/exams",
       "tags": [
         "تانية إعدادي",
@@ -140,11 +147,28 @@
       "added": "2026-12-24"
     },
     {
+      "id": "quiz-grade10-programming",
+      "title": "اختبر نفسك — برمجة أولى ثانوي (المستويات ١–١٧)",
+      "desc": "موقع اختبر نفسك — مادة البرمجة والذكاء الاصطناعي، الصف الأول الثانوي. أسئلة شاملة للمستويات من ١ إلى ١٧ (مقرر الترم الأول)، اختبار تفاعلي بيشرح كل إجابة، وشهادة مطبوعة باسم الطالب. مجاني.",
+      "url": "https://sites.google.com/view/portalqureolv1to17mhshar/full-page-embed",
+      "category": "quizzes",
+      "image": "shots/quiz-grade10-programming.webp",
+      "tags": [
+        "أولى ثانوي",
+        "برمجة",
+        "ذكاء اصطناعي",
+        "أسئلة",
+        "شهادة"
+      ],
+      "added": "2026-12-24"
+    },
+    {
       "id": "tahady-twfeer",
       "title": "تحدي التوفير — الحصالة الذكية",
-      "desc": "موقعي: تطبيق تحدي التوفير — الحصالة الذكية (النسخة الحيّة).",
+      "desc": "«تحدي التوفير» — الحصالة الذكية: بتحدد مبلغ التحدي وتاريخ البداية، والتطبيق يقسّمه على خانات يومية. كل ما تشطب خانة بيتسجل تاريخ الادخار، وتقدر تقترح مبلغ عشوائي لليوم، أو تبدّل مبلغ التحدي وتصفّر الحصالة.",
       "url": "https://tahadytwfeer.ai.studio/",
       "category": "apps",
+      "image": "shots/tahady-twfeer.webp",
       "tags": [
         "توفير",
         "حصالة",
@@ -155,10 +179,11 @@
     },
     {
       "id": "teacher-assistant",
-      "title": "أسيست المعلم — منظم الدروس والمالية",
-      "desc": "موقعي: منظم مواعيد ومدفوعات وتقارير للمعلمين.",
+      "title": "أسيست المعلم",
+      "desc": "«أسيست المعلم»: تطبيق للمعلم فيه تسجيل دخول بحساب المعلم، ومنه بتوصل للمجموعات والطلبة والتقارير.",
       "url": "https://assistant-s.ai.studio/",
       "category": "apps",
+      "image": "shots/teacher-assistant.webp",
       "tags": [
         "معلم",
         "مواعيد",
@@ -171,9 +196,10 @@
     {
       "id": "kody-exam-app",
       "title": "تطبيق كودي توفاس — المستوى الأول",
-      "desc": "تطبيق امتحانات تفاعلي على Vercel.",
+      "desc": "تطبيق «كودي توفاس» — المستوى الأول: جافاسكريبت وأساسيات البرمجة لمستوى إعدادي. كل محاولة بتجيب ٢٠ سؤال اختيار من متعدد في ٤٠ دقيقة من بنك متنوّع، ودرجة النجاح ٦٠٪. تقدر ترجع لأي سؤال من شبكة الأسئلة قبل التسليم، ولو الوقت خلص بيتسلّم لوحده.",
       "url": "https://kodyexamlv1.vercel.app",
       "category": "apps",
+      "image": "shots/kody-exam-app.webp",
       "tags": [
         "امتحانات",
         "توفاس",
@@ -184,9 +210,10 @@
     {
       "id": "kody-exam-web",
       "title": "كودي توفاس — نسخة الويب",
-      "desc": "نفس تطبيق كودي توفاس شغال على GitHub Pages.",
+      "desc": "نسخة GitHub Pages من تطبيق «كودي توفاس» — نفس الامتحان: ٢٠ سؤال اختيار من متعدد في ٤٠ دقيقة، أسئلة عشوائية من بنك متنوّع، درجة النجاح ٦٠٪، وشبكة أسئلة ترجع منها لأي سؤال قبل التسليم.",
       "url": "https://mohamedsharara.github.io/exam/",
       "category": "apps",
+      "image": "shots/kody-exam-web.webp",
       "repo": "https://github.com/mohamedsharara/exam",
       "tags": [
         "امتحانات",
@@ -198,9 +225,10 @@
     {
       "id": "nasaq-app",
       "title": "نَسَق — مخطط الدروس والسبورة التفاعلية",
-      "desc": "منصة ذكية للمعلمين: تستخرج بيانات الدرس من الملفات وتجهّز عرض السبورة.",
+      "desc": "«نَسَق» — مخطط الدروس والسبورة التفاعلية: منظم لخطة درس المعلم وعرض الوسائل داخل الفصل، مكتوب بـ HTML وCSS وTypeScript.",
       "url": "https://mohamedsharara.github.io/nasaq/",
       "category": "apps",
+      "image": "shots/nasaq-app.webp",
       "repo": "https://github.com/mohamedsharara/nasaq",
       "tags": [
         "معلم",
@@ -213,9 +241,10 @@
     {
       "id": "lesson-planner-app",
       "title": "مخطط الدروس والسبورة التفاعلية — نسخة أقدم",
-      "desc": "النسخة الأولى من مخطط الدروس.",
+      "desc": "النسخة الأولى من مخطط الدروس والسبورة التفاعلية (HTML) — الأساس اللي اتبنى عليه «نَسَق».",
       "url": "https://mohamedsharara.github.io/lesson-planner-smartboard/",
       "category": "apps",
+      "image": "shots/lesson-planner-app.webp",
       "repo": "https://github.com/mohamedsharara/lesson-planner-smartboard",
       "tags": [
         "معلم",
@@ -227,9 +256,10 @@
     {
       "id": "deutsch-app",
       "title": "الألمانية من الصفر إلى C1",
-      "desc": "مسار عربي لتعلم الألمانية من A1 إلى C1: كلمات وجُمل وقواعد وتدريب نطق.",
+      "desc": "مسار عربي لتعلم الألمانية من A1 لـ C1 في ٢٥ وحدة: كلمات وجُمل وقاعدة في كل وحدة، وتدريب نطق بصوت ألماني على كل كلمة مع نسخة بطيئة. الكلمات اللي تعدي عليها بتدخل المراجعة وتترجّع لك بعد يوم وتلاتة، وفي قسم نطق يومي ٥ دقايق.",
       "url": "https://mohamedsharara.github.io/deutsch-c1/",
       "category": "apps",
+      "image": "shots/deutsch-app.webp",
       "repo": "https://github.com/mohamedsharara/deutsch-c1",
       "tags": [
         "ألماني",
@@ -241,9 +271,10 @@
     {
       "id": "video-green-tech",
       "title": "مراجعة نهائية | أولى إعدادي | التكنولوجيا الخضراء (١ من ٥)",
-      "desc": "١٣:٥٠ — من قناة شرارة العلم.",
+      "desc": "مراجعة نهائية أولى إعدادي — التكنولوجيا الخضراء (١ من ٥)، ١٣:٥٠ على قناة شرارة العلم. أول حلقة في سلسلة مراجعة منهج التكنولوجيا الخضراء.",
       "url": "https://youtu.be/QsAMIovb858",
       "category": "videos",
+      "image": "shots/video-green-tech.webp",
       "tags": [
         "أولى إعدادي",
         "تكنولوجيا",
@@ -254,9 +285,10 @@
     {
       "id": "video-grade7-ict",
       "title": "الحصة الأولى — مراجعة نهائية أولى إعدادي ترم أول تكنولوجيا المعلومات والاتصالات",
-      "desc": "٥٨:٤٨ — من قناة شرارة العلم.",
+      "desc": "الحصة الأولى من المراجعة النهائية لأولى إعدادي، الترم الأول — تكنولوجيا المعلومات والاتصالات، ٥٨:٤٨ على قناة شرارة العلم.",
       "url": "https://youtu.be/OQa54XN967M",
       "category": "videos",
+      "image": "shots/video-grade7-ict.webp",
       "tags": [
         "أولى إعدادي",
         "ICT",
@@ -268,9 +300,10 @@
     {
       "id": "telegram",
       "title": "قناة كودي على تليجرام",
-      "desc": "القناة الرسمية لكل جديد.",
+      "desc": "قناة كودي للبرمجة على تيليجرام: شرح البرمجة والذكاء الاصطناعي لبكالوريا أولى وتانية ثانوي ببساطة. القناة بتوصل كل جديد، وليها يوتيوب وإنستجرام بنفس الاسم kodycode.",
       "url": "https://t.me/codysec",
       "category": "channels",
+      "image": "shots/telegram.webp",
       "tags": [
         "تليجرام",
         "قناة"
@@ -280,9 +313,10 @@
     {
       "id": "youtube",
       "title": "قناة كودي على يوتيوب",
-      "desc": "حل امتحانات التوفاس وشرح البرمجة والجافاسكريبت.",
+      "desc": "قناة كودي على يوتيوب: حل امتحانات التوفاس (TOFAS) وشرح البرمجة والجافاسكريبت لأولى وتانية بكالوريا. كل درس مشروح خطوة بخطوة، والامتحانات بتتحل سؤال بسؤال بالإجابة وسببها، مع قوائم تشغيل لكل امتحان.",
       "url": "https://www.youtube.com/@kodycode",
       "category": "channels",
+      "image": "shots/youtube.webp",
       "tags": [
         "يوتيوب",
         "فيديو",
@@ -294,9 +328,10 @@
     {
       "id": "repo-kody-hub",
       "title": "kody-hub",
-      "desc": "كود الموقع ده: صفحة كودي للبرمجة والتعليم والتدريب.",
+      "desc": "كود الموقع اللي إنت فيه: index.html + items.json + مجلد shots لصور المعاينة. أي عنصر جديد بيتضاف بسطر في items.json من غير ما تلمس الكود.",
       "url": "https://mohamedsharara.github.io/kody-hub/",
       "category": "repos",
+      "image": "shots/repo-kody-hub.webp",
       "repo": "https://github.com/mohamedsharara/kody-hub",
       "tags": [
         "مستودع",
@@ -307,9 +342,10 @@
     {
       "id": "repo-grade4",
       "title": "kody-tech-grade4-questions",
-      "desc": "كود صفحة بنك أسئلة رابعة ابتدائي.",
+      "desc": "كود صفحة بنك أسئلة تكنولوجيا المعلومات لرابعة ابتدائي — صفحة HTML واحدة فيها الـ١٠٨ سؤال وإجاباتهم، بتشتغل من غير سيرفر.",
       "url": "https://github.com/mohamedsharara/kody-tech-grade4-questions",
       "category": "repos",
+      "image": "shots/repo-grade4.webp",
       "tags": [
         "مستودع",
         "أسئلة"
@@ -319,9 +355,10 @@
     {
       "id": "repo-exam",
       "title": "exam",
-      "desc": "كود نسخة الويب من تطبيق كودي توفاس.",
+      "desc": "كود نسخة الويب من تطبيق كودي توفاس (HTML): بنك الأسئلة، سحب ٢٠ سؤال عشوائي، مؤقت ٤٠ دقيقة، وشبكة أسئلة ترجع منها لأي سؤال قبل التسليم.",
       "url": "https://github.com/mohamedsharara/exam",
       "category": "repos",
+      "image": "shots/repo-exam.webp",
       "tags": [
         "مستودع",
         "امتحانات"
@@ -331,9 +368,10 @@
     {
       "id": "repo-exams",
       "title": "exams",
-      "desc": "كود صفحات بنوك الأسئلة والمراجعات (أولى وتانية إعدادي).",
+      "desc": "كود صفحات بنوك الأسئلة والمراجعات لأولى وتانية إعدادي (HTML): review1 وreview2 والامتحانين التدريبيين.",
       "url": "https://github.com/mohamedsharara/exams",
       "category": "repos",
+      "image": "shots/repo-exams.webp",
       "tags": [
         "مستودع",
         "أسئلة",
@@ -344,9 +382,10 @@
     {
       "id": "repo-nasaq",
       "title": "nasaq",
-      "desc": "منظم خطة دروس المعلم وعرض للوسائل داخل الفصل.",
+      "desc": "كود «نَسَق» — منظم خطة الدروس والسبورة التفاعلية (HTML/CSS/TypeScript).",
       "url": "https://github.com/mohamedsharara/nasaq",
       "category": "repos",
+      "image": "shots/repo-nasaq.webp",
       "tags": [
         "مستودع",
         "دروس"
@@ -356,9 +395,10 @@
     {
       "id": "repo-lesson-planner",
       "title": "lesson-planner-smartboard",
-      "desc": "مخطط الدروس والسبورة التفاعلية.",
+      "desc": "كود النسخة الأولى من مخطط الدروس والسبورة التفاعلية (HTML).",
       "url": "https://github.com/mohamedsharara/lesson-planner-smartboard",
       "category": "repos",
+      "image": "shots/repo-lesson-planner.webp",
       "tags": [
         "مستودع",
         "دروس",
@@ -369,9 +409,10 @@
     {
       "id": "repo-deutsch-c1",
       "title": "deutsch-c1",
-      "desc": "تطبيق تعلم الألمانية من الصفر إلى C1.",
+      "desc": "كود تطبيق تعلم الألمانية من الصفر لـ C1 — صفحة index.html واحدة فيها الوحدات والكلمات والنطق والمراجعة.",
       "url": "https://github.com/mohamedsharara/deutsch-c1",
       "category": "repos",
+      "image": "shots/repo-deutsch-c1.webp",
       "tags": [
         "مستودع",
         "ألماني"
@@ -384,6 +425,7 @@
       "desc": "كود نسخة قديمة من «تحدي التوفير» — النسخة الحيّة على tahadytwfeer.ai.studio.",
       "url": "https://github.com/mohamedsharara/saving-challenge",
       "category": "repos",
+      "image": "shots/repo-saving-challenge.webp",
       "tags": [
         "مستودع",
         "توفير",
@@ -394,9 +436,10 @@
     {
       "id": "repo-tahadysaving004",
       "title": "tahadysaving004",
-      "desc": "كود نسخة أندرويد قديمة من «تحدي التوفير» — النسخة الحيّة على tahadytwfeer.ai.studio.",
+      "desc": "كود نسخة أندرويد قديمة من «تحدي التوفير» (HTML + Python) — النسخة الحيّة على tahadytwfeer.ai.studio.",
       "url": "https://github.com/mohamedsharara/tahadysaving004",
       "category": "repos",
+      "image": "shots/repo-tahadysaving004.webp",
       "tags": [
         "مستودع",
         "توفير",
@@ -407,9 +450,10 @@
     {
       "id": "repo-tahadysav4",
       "title": "TahadySav4",
-      "desc": "كود نسخة سابقة من «تحدي التوفير» — النسخة الحيّة على tahadytwfeer.ai.studio.",
+      "desc": "كود نسخة سابقة من «تحدي التوفير» (HTML + Python) — النسخة الحيّة على tahadytwfeer.ai.studio.",
       "url": "https://github.com/mohamedsharara/TahadySav4",
       "category": "repos",
+      "image": "shots/repo-tahadysav4.webp",
       "tags": [
         "مستودع",
         "توفير"
@@ -419,9 +463,10 @@
     {
       "id": "repo-register",
       "title": "register",
-      "desc": "نسخة (fork) من مستودع is-a.dev لتسجيل النطاقات الفرعية.",
+      "desc": "نسخة (fork) من مستودع is-a.dev — مشروع مفتوح لتسجيل نطاق فرعي مجاني .is-a.dev. الكود مش بتاعي، الفورك محفوظ للتجربة.",
       "url": "https://github.com/mohamedsharara/register",
       "category": "repos",
+      "image": "shots/repo-register.webp",
       "tags": [
         "مستودع",
         "fork"
@@ -431,9 +476,10 @@
     {
       "id": "github",
       "title": "حساب GitHub",
-      "desc": "كل المستودعات والكود.",
+      "desc": "حسابي على جيت هب — كل المستودعات والكود بتاعي في مكان واحد.",
       "url": "https://github.com/mohamedsharara",
       "category": "links",
+      "image": "shots/github.webp",
       "tags": [
         "جيتهاب",
         "كود",
