@@ -1,0 +1,236 @@
+{
+  "meta": {
+    "title": "كودي للبرمجة والتعليم والتدريب",
+    "tagline": "مرجعي الشخصي: كل شغلي وروابطي في مكان واحد.",
+    "updated": "2026-12-24"
+  },
+  "categories": [
+    {
+      "id": "platforms",
+      "name": "منصات"
+    },
+    {
+      "id": "apps",
+      "name": "تطبيقات"
+    },
+    {
+      "id": "pages",
+      "name": "صفحات"
+    },
+    {
+      "id": "videos",
+      "name": "فيديوهات"
+    },
+    {
+      "id": "files",
+      "name": "ملفات"
+    },
+    {
+      "id": "links",
+      "name": "روابط مفيدة"
+    },
+    {
+      "id": "projects",
+      "name": "مشاريع شغال عليها"
+    }
+  ],
+  "items": [
+    {
+      "id": "sharara-platform",
+      "title": "منصة شرارة العلم",
+      "desc": "منصة تعليمية: شرح ومراجعات نهائية وبنوك أسئلة.",
+      "url": "https://sharara-platform-production.up.railway.app",
+      "category": "platforms",
+      "tags": [
+        "تعليم",
+        "منصة",
+        "مراجعات",
+        "شرح"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "elm-platform",
+      "title": "منصة مِداد",
+      "desc": "منصة لتدريس اللغة العربية.",
+      "url": "https://elm-platform-production.up.railway.app",
+      "category": "platforms",
+      "tags": [
+        "لغة عربية",
+        "منصة",
+        "تعليم"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "kody-exam-app",
+      "title": "تطبيق الامتحانات — كودي توفاس",
+      "desc": "تطبيق امتحانات تفاعلي: كودي توفاس — المستوى الأول.",
+      "url": "https://kodyexamlv1.vercel.app",
+      "repo": "https://github.com/mohamedsharara/kody-exam",
+      "category": "apps",
+      "tags": [
+        "امتحانات",
+        "توفاس",
+        "تطبيق"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "kody-exam-pages",
+      "title": "تطبيق الامتحانات — نسخة الويب",
+      "desc": "نفس التطبيق على GitHub Pages.",
+      "url": "https://mohamedsharara.github.io/kody-exam/",
+      "category": "pages",
+      "tags": [
+        "امتحانات",
+        "ويب",
+        "جيتهاب"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "grade4-questions",
+      "title": "بنك أسئلة تكنولوجيا — رابعة ابتدائي ترم أول",
+      "desc": "١٠٨ سؤال (٤٣ اختيار من متعدد + ٦٥ صح/خطأ) مع إظهار الإجابة والتنقّل.",
+      "url": "https://mohamedsharara.github.io/kody-tech-grade4-questions/",
+      "category": "pages",
+      "tags": [
+        "رابعة ابتدائي",
+        "تكنولوجيا",
+        "أسئلة",
+        "مراجعة"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "telegram",
+      "title": "قناة كودي على تليجرام",
+      "desc": "القناة الرسمية لكل جديد.",
+      "url": "https://t.me/codysec",
+      "category": "links",
+      "tags": [
+        "تليجرام",
+        "قناة"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "youtube",
+      "title": "قناة كودي على يوتيوب",
+      "desc": "حل امتحانات التوفاس وشرح البرمجة والجافاسكريبت.",
+      "url": "https://www.youtube.com/@kodycode",
+      "category": "links",
+      "tags": [
+        "يوتيوب",
+        "فيديو",
+        "شرح",
+        "توفاس"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "github",
+      "title": "حساب GitHub",
+      "desc": "كل المستودعات والكود.",
+      "url": "https://github.com/mohamedsharara",
+      "category": "links",
+      "tags": [
+        "جيتهاب",
+        "كود",
+        "مستودعات"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "video-green-tech",
+      "title": "مراجعة نهائية | أولى إعدادي | التكنولوجيا الخضراء (١ من ٥)",
+      "desc": "١٣:٥٠ — من قناة شرارة العلم.",
+      "url": "https://youtu.be/QsAMIovb858",
+      "category": "videos",
+      "tags": [
+        "أولى إعدادي",
+        "تكنولوجيا",
+        "مراجعة"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "video-grade7-ict",
+      "title": "الحصة الأولى — مراجعة نهائية أولى إعدادي ترم أول تكنولوجيا المعلومات والاتصالات",
+      "desc": "٥٨:٤٨ — من قناة شرارة العلم.",
+      "url": "https://youtu.be/OQa54XN967M",
+      "category": "videos",
+      "tags": [
+        "أولى إعدادي",
+        "ICT",
+        "مراجعة",
+        "حصة"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "repo-nasaq",
+      "title": "نَسَق — منظم خطة دروس المعلم",
+      "desc": "منظم خطة دروس المعلم وعرض للوسائل داخل الفصل.",
+      "url": "https://github.com/mohamedsharara/nasaq",
+      "category": "projects",
+      "tags": [
+        "مستودع",
+        "دروس",
+        "معلم"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "repo-lesson-planner",
+      "title": "lesson-planner-smartboard",
+      "desc": "مستودع على GitHub — منظم دروس للسبورة الذكية.",
+      "url": "https://github.com/mohamedsharara/lesson-planner-smartboard",
+      "category": "projects",
+      "tags": [
+        "مستودع",
+        "دروس",
+        "سبورة"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "repo-kody-exam",
+      "title": "مستودع تطبيق الامتحانات",
+      "desc": "كود تطبيق الامتحانات (kody-exam).",
+      "url": "https://github.com/mohamedsharara/kody-exam",
+      "category": "projects",
+      "tags": [
+        "مستودع",
+        "امتحانات",
+        "كود"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "repo-deutsch-c1",
+      "title": "deutsch-c1",
+      "desc": "مستودع على GitHub.",
+      "url": "https://github.com/mohamedsharara/deutsch-c1",
+      "category": "projects",
+      "tags": [
+        "مستودع",
+        "ألماني"
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "repo-tasbih-bot",
+      "title": "tasbih-bot",
+      "desc": "مستودع على GitHub.",
+      "url": "https://github.com/mohamedsharara/tasbih-bot",
+      "category": "projects",
+      "tags": [
+        "مستودع",
+        "بوت"
+      ],
+      "added": "2026-12-24"
+    }
+  ]
+}
