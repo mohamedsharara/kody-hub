@@ -2,7 +2,7 @@
   "meta": {
     "title": "كودي للبرمجة والتعليم والتدريب",
     "tagline": "مرجعي الشخصي: كل شغلي وروابطي في مكان واحد.",
-    "updated": "2026-12-25"
+    "updated": "2026-12-28"
   },
   "categories": [
     {
@@ -172,6 +172,22 @@
         "موقعي"
       ],
       "added": "2026-12-24"
+    },
+    {
+      "id": "hasala",
+      "title": "حصالة — تحدي التوفير",
+      "desc": "لوحة تحدي التوفير بفئات العملة الحقيقية: تختار العملة والفئات وتشطب كل خانة تحوشها. كل إيداع بيتسجل بوقته، وفيه سجل للتعديلات وثلاث أشكال.",
+      "url": "https://mohamedsharara.github.io/hasala/",
+      "category": "apps",
+      "image": "shots/hasala.webp",
+      "repo": "https://github.com/mohamedsharara/hasala",
+      "tags": [
+        "توفير",
+        "حصالة",
+        "أدوات",
+        "موقعي"
+      ],
+      "added": "2026-12-28"
     },
     {
       "id": "teacher-assistant",
