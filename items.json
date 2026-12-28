@@ -555,6 +555,22 @@
         "تفاعلي"
       ],
       "added": "2026-12-25"
+    },
+    {
+      "id": "review-grade10-exam-night",
+      "title": "مراجعة أولى ثانوي ترم أول",
+      "desc": "مراجعة ليلة الامتحان في تكنولوجيا المعلومات والاتصالات للصف الأول الثانوي — الترم الأول. ٢٦٨ سؤالًا في أربعة أقسام، مع إجابة وشرح مبسط لكل سؤال.",
+      "url": "https://mohamedsharara.github.io/kody-sec1-exam-night/",
+      "category": "quizzes",
+      "image": "shots/review-grade10-ict.png",
+      "repo": "https://github.com/mohamedsharara/kody-sec1-exam-night",
+      "tags": [
+        "أولى ثانوي",
+        "تكنولوجيا",
+        "مراجعة",
+        "أسئلة"
+      ],
+      "added": "2026-12-28"
     }
   ]
 }
