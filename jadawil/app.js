@@ -418,7 +418,11 @@ function templateFrom(t) {
     for (let i = p; i < keys.length; i++) if (keys[i] !== keys[i % p]) { good = false; break; }
     if (good) { period = p; break; }
   }
-  if (!period || keys.length % period !== 0) return { ok: false, ids, period: [], reps: 0, reason: 'no-cycle' };
+  if (!period || keys.length % period !== 0) {
+    // كشف بفترة واحدة: مفيش تكرار، وده طبيعي — نعتبره قالب سليم لو الأعمدة قليلة
+    if (keys.length <= 14) return { ok: true, ids, period: rest.map(r => r.h), reps: 1, single: true };
+    return { ok: false, ids, period: [], reps: 0, reason: 'no-cycle' };
+  }
   const names = rest.slice(0, period).map(r => r.h);
   const numericOnly = names.some(n => /^[0-9٠-٩]+$/.test(String(n).trim()));
   const dupWithin = new Set(names.map(n => headerKey(n))).size !== names.length;
