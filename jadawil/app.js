@@ -844,6 +844,8 @@ function sheetDir(sh) {
   return sh.dir;
 }
 
+window.__dbg = () => { const sh=currentSheet(); if(!sh) return 'none'; const tpl=templateFrom(sh); return JSON.stringify({cols: sh.columns, ids: tpl.ids.map(x=>x.i), period: tpl.period, reps: tpl.reps, ok: tpl.ok, reason: tpl.reason||'', groups: headerGroups(sh)}); };
+
 function renderGrid() {
   const sh = currentSheet();
   const t = $('#grid');
