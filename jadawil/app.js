@@ -854,6 +854,22 @@ function renderGrid() {
   if (dirBtn) dirBtn.textContent = sheetDir(sh) === 'rtl' ? 'الاتجاه: عربي ←' : 'الاتجاه: English →';
   const head = sh.columns.map((c, i) =>
     `<th class="col-head" contenteditable="true" data-h="${i}" dir="auto">${esc(c)}</th>`).join('');
+  const groups = headerGroups(sh);
+  let groupRow = '';
+  if (groups.length) {
+    const idCount = sh.columns.length - groups.reduce((n, g) => n + (g.to - g.from + 1), 0);
+    const cells = [];
+    let cursor = 0;
+    // الأعمدة الأولى (م/الاسم/رقم الجلوس) تمتد على الصفين
+    const firstGroupFrom = groups[0].from;
+    if (firstGroupFrom > 0) cells.push(`<th rowspan="2" class="grp-id" dir="auto">—</th>`.repeat(0));
+    sh.columns.forEach((h, i) => {
+      const g = groups.find(x => i >= x.from && i <= x.to);
+      if (g && g.from === i) cells.push(`<th class="grp" colspan="${g.to - g.from + 1}">${esc(g.name)}</th>`);
+      else if (!g) cells.push(`<th class="grp-id" rowspan="2">${esc(h)}</th>`);
+    });
+    groupRow = `<tr class="grp-row">${cells.join('')}</tr>`;
+  }
   const body = sh.rows.map((r, ri) => {
     const cells = r.map((c, ci) => {
       const cls = cellClass(sh, ri, ci, c);
@@ -866,7 +882,11 @@ function renderGrid() {
     }).join('');
     return `<tr><th>${ri + 1}</th>${cells}<td class="delcell" contenteditable="false"><button class="rowdel" data-del="${ri}" title="حذف الصف">✕</button></td></tr>`;
   }).join('');
-  t.innerHTML = `<thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body}</tbody>`;
+  if (groups.length) {
+    t.innerHTML = `<thead>${groupRow}<tr><th>#</th>${head}<th></th></tr></thead><tbody>${body}</tbody>`;
+  } else {
+    t.innerHTML = `<thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body}</tbody>`;
+  }
 
   // تعديل الخانات
   t.querySelectorAll('td[contenteditable]').forEach(td => {
@@ -979,6 +999,24 @@ function shapeLine(table) {
 }
 
 
+
+
+/* ---------------- رأس الجدول على مستويين: اسم الفترة فوق أعمدتها ---------------- */
+function headerGroups(t) {
+  const tpl = templateFrom(t);
+  if (!tpl.reps || tpl.reps < 2) return [];
+  const idSet = new Set(tpl.ids.map(x => x.i));
+  const rest = [];
+  t.columns.forEach((h, i) => { if (!idSet.has(i)) rest.push(i); });
+  const per = tpl.period.length;
+  const out = [];
+  for (let g = 0; g < tpl.reps; g++) {
+    const idx = rest.slice(g * per, (g + 1) * per);
+    if (idx.length < per) break;
+    out.push({ name: `الفترة ${g + 1}`, from: idx[0], to: idx[idx.length - 1] });
+  }
+  return out;
+}
 
 /* ---------------- سقف العمود: قيمة أكبر من وزن العمود = مستحيلة ---------------- */
 function columnWeight(h) {
@@ -1343,6 +1381,7 @@ $('#btnXlsx').onclick = () => {
   }
   state.sheets.forEach(sh => {
     delete sh.relations;
+    sh.headerGroups = headerGroups(sh);
     try {
       const rev = reviewTable(sh);
       sh.reviewNotes = rev.rows.map((r, i) => {

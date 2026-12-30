@@ -206,11 +206,16 @@ export function makeWorkbook(XLSX, sheets, usedNames = new Set()) {
 
   sheets.forEach((sh, idx) => {
     const data = buildSheetData(sh);
-    const aoa = [data.header, ...data.rows];
+    const groups = Array.isArray(sh.headerGroups) ? sh.headerGroups : [];
+    const twoLevel = groups.length > 0;
+    const groupRow = twoLevel ? data.header.map(() => '') : null;
+    if (twoLevel) groups.forEach(g => { groupRow[g.from] = g.name; });
+    const aoa = twoLevel ? [groupRow, data.header, ...data.rows] : [data.header, ...data.rows];
     const ws = XLSX.utils.aoa_to_sheet(aoa);
 
+    const rowShift = twoLevel ? 1 : 0;
     data.formulas.forEach(f => {
-      const addr = colLetter(f.c) + f.r;
+      const addr = colLetter(f.c) + (f.r + rowShift);
       const cell = ws[addr] || {};
       cell.t = 'n';
       cell.f = f.f;
@@ -229,7 +234,16 @@ export function makeWorkbook(XLSX, sheets, usedNames = new Set()) {
 
     const lastCol = Math.max(0, data.header.length - 1);
     const lastRow = Math.max(1, aoa.length - 1);
-    ws['!autofilter'] = { ref: `${colLetter(0)}1:${colLetter(lastCol)}${lastRow}` };
+    ws['!autofilter'] = { ref: `${colLetter(0)}${1 + rowShift}:${colLetter(lastCol)}${lastRow}` };
+    if (twoLevel) {
+      const merges = [];
+      groups.forEach(g => { if (g.to > g.from) merges.push({ s: { r: 0, c: g.from }, e: { r: 0, c: g.to } }); });
+      // أعمدة التعريف تمتد عموديًا على صفّي العناوين
+      const inGroup = new Set();
+      groups.forEach(g => { for (let c = g.from; c <= g.to; c++) inGroup.add(c); });
+      data.header.forEach((h, c) => { if (!inGroup.has(c)) merges.push({ s: { r: 0, c }, e: { r: 1, c } }); });
+      ws['!merges'] = merges;
+    }
 
     let name = String(sh.name || `ورقة${idx + 1}`).replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 28).trim() || `ورقة${idx + 1}`;
     const base = name;
