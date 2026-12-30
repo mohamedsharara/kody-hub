@@ -857,7 +857,12 @@ function renderGrid() {
   const body = sh.rows.map((r, ri) => {
     const cells = r.map((c, ci) => {
       const cls = cellClass(sh, ri, ci, c);
-      return `<td contenteditable="true" data-r="${ri}" data-c="${ci}" dir="auto" class="${cls}">${esc(c)}</td>`;
+      let tip = '';
+      if (sh.computedList) {
+        const hit = sh.computedList.find(x => x.i === ri && x.col === ci);
+        if (hit) tip = ` title="المكتوب في الورقة: ${hit.written} — والمحسوب: ${hit.computed}"`;
+      }
+      return `<td contenteditable="true" data-r="${ri}" data-c="${ci}" dir="auto" class="${cls}"${tip}>${esc(c)}</td>`;
     }).join('');
     return `<tr><th>${ri + 1}</th>${cells}<td class="delcell" contenteditable="false"><button class="rowdel" data-del="${ri}" title="حذف الصف">✕</button></td></tr>`;
   }).join('');
