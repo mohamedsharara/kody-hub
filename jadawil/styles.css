@@ -186,3 +186,10 @@ input[type=range]{width:100%; accent-color:var(--brand)}
 }
 .btn.danger:hover{ background:#fef3f2; }
 #progress .btn.danger{ margin-top:10px; }
+
+/* بانر انتهاء القراءة */
+.done-banner{
+  padding:12px 14px; border-radius:12px; font-weight:800; margin-bottom:10px;
+}
+.done-banner.ok{ background:#e7f6ee; color:#11663a; border:1px solid #b7e2c9; }
+.done-banner.bad{ background:#fef3f2; color:#b42318; border:1px solid #f3c3bd; }

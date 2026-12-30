@@ -117,6 +117,62 @@ function refreshKeyHint() {
 }
 modal.addEventListener('click', e => { if (e.target === modal) closeSettings(); });
 
+
+/* ---------------- تنبيه انتهاء القراءة ---------------- */
+const NOTIFY_KEY = 'jadawil.notify.v1';
+let notifyMuted = localStorage.getItem(NOTIFY_KEY) === 'mute';
+
+function syncMuteBtn() {
+  const b = $('#btnMute');
+  if (b) { b.textContent = notifyMuted ? '🔕' : '🔔'; b.title = notifyMuted ? 'الصوت مقفول' : 'الصوت مفتوح'; }
+}
+function beep() {
+  if (notifyMuted) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ac = new Ctx();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type = 'sine'; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.22, ac.currentTime + 0.02);
+    o.start(); o.stop(ac.currentTime + 0.32);
+    setTimeout(() => { try { ac.close(); } catch (e) { } }, 700);
+  } catch (e) { }
+}
+function vibrate() {
+  if (notifyMuted) return;
+  try { if (navigator.vibrate) navigator.vibrate([140, 90, 140]); } catch (e) { }
+}
+function askNotify() {
+  try {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default') Notification.requestPermission().catch(() => { });
+  } catch (e) { }
+}
+function notifyDone(ok, text) {
+  beep(); vibrate();
+  const banner = $('#doneBanner');
+  if (banner) {
+    banner.hidden = false;
+    banner.className = 'done-banner ' + (ok ? 'ok' : 'bad');
+    banner.textContent = text;
+  }
+  try {
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      new Notification('جداول', { body: text, tag: 'jadawil' });
+    }
+  } catch (e) { }
+}
+$('#btnMute').onclick = () => {
+  notifyMuted = !notifyMuted;
+  localStorage.setItem(NOTIFY_KEY, notifyMuted ? 'mute' : 'on');
+  syncMuteBtn();
+  if (!notifyMuted) { beep(); vibrate(); }
+};
+syncMuteBtn();
+
 /* ---------------- قراءة الملفات ---------------- */
 const fileInput = $('#fileInput');
 const cameraInput = $('#cameraInput');
@@ -411,6 +467,7 @@ async function start(fileList) {
   }
   const files = [...fileList];
   state.lastFiles = files;
+  askNotify();
   state.ctrl = new AbortController();
   S.__signal = state.ctrl.signal;
   setBusy(true);
@@ -478,6 +535,8 @@ async function start(fileList) {
     showProgress(false);
     runQuality(true);
     saveLast();
+    const total = state.sheets.reduce((n, sh) => n + sh.rows.length, 0);
+    notifyDone(true, `تمت القراءة — ${total} صف جاهز للمراجعة.`);
   } catch (e) {
     if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) {
       S.__signal = null; state.ctrl = null; state.busy = false;
@@ -486,6 +545,7 @@ async function start(fileList) {
     showProgress(false);
     showError(e?.message || String(e));
     $('#start').hidden = false;
+    notifyDone(false, 'القراءة وقفت — افتح التطبيق تشوف المشكلة.');
   } finally {
     S.__signal = null; state.ctrl = null;
     setBusy(false);
