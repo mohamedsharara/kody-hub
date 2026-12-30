@@ -517,6 +517,28 @@ function normalizeTable(raw) {
     if (sameAsHeader || looksLikeWeightRow(probe, first)) rows.shift();
     else break;
   }
+  // دمج أعمدة الهوية المكرّرة (م / # / الاسم / رقم الجلوس / الفصل) — نخلي عمود واحد لكل نوع
+  {
+    const byKey = new Map();
+    cols.forEach((h, i) => {
+      const k = headerKey(h);
+      if (!['idx', 'name', 'seat', 'class'].includes(k)) return;
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k).push(i);
+    });
+    const drop = new Set();
+    byKey.forEach(idxs => {
+      if (idxs.length < 2) return;
+      const filled = i => rows.reduce((n, r) => n + (String(r[i] ?? '').trim() !== '' ? 1 : 0), 0);
+      const keep = idxs.slice().sort((a, b) => filled(b) - filled(a) || a - b)[0];
+      idxs.forEach(i => { if (i !== keep) drop.add(i); });
+    });
+    if (drop.size) {
+      const keepIdx = cols.map((_, i) => i).filter(i => !drop.has(i));
+      cols = keepIdx.map(i => cols[i]);
+      rows = rows.map(r => keepIdx.map(i => r[i]));
+    }
+  }
   // أرقام لاتينية
   rows = rows.map(r => r.map(c => toLatinDigits(c)));
   return { columns: cols, rows };
@@ -1184,10 +1206,16 @@ function analyze(sh) {
   const total = findTotalCol(sh);
   const skip = serialCols(sh);
   if (seat >= 0) skip.add(seat);
+  // أعمدة الهوية والحقول المضافة (م، الاسم، رقم الجلوس، الفصل، ملاحظات) مش درجات: مايتحسبوش فاضي
+  const idCols = new Set();
+  sh.columns.forEach((h, i) => {
+    const k = headerKey(h);
+    if (['idx', 'name', 'seat', 'class'].includes(k) || /ملاحظ/.test(String(h))) idCols.add(i);
+  });
   sh.rows.forEach((r, i) => {
-    r.forEach(c => {
+    r.forEach((c, ci) => {
       const v = String(c ?? '').trim();
-      if (v === '') out.empty++;
+      if (v === '') { if (!idCols.has(ci)) out.empty++; }
       else if (v === '؟') out.unknown++;
       else if (ABSENT_TOKENS.has(v)) out.absent++;
     });
