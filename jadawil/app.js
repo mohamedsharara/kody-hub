@@ -1,0 +1,925 @@
+/* جداول — من صورة/PDF إلى جدول قابل للتعديل ثم ملف إكسل
+   كل الحوسبة في المتصفح. لا سيرفر وسيط ولا تخزين للصور. */
+
+import * as pdfjs from './vendor/pdf.min.mjs';
+
+pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
+
+import { makeWorkbook, detectRelations, describeRelations } from './export-xlsx.js';
+
+/* ---------------- إعدادات ---------------- */
+const LS = 'jadawil.settings.v1';
+const DEFAULTS = {
+  provider: 'gemini',
+  apiKey: '',
+  model: 'gemini-3.5-flash-lite',
+  baseUrl: '',
+  verify: false,
+  absent: true,
+  num: true,
+  maxSide: 2000,
+};
+let S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(LS) || '{}') };
+
+function saveSettings() { localStorage.setItem(LS, JSON.stringify(S)); }
+
+/* ---------------- حالة ---------------- */
+const state = {
+  sheets: [],        // [{name, columns:[], rows:[[]], page:1}]
+  active: 0,
+  busy: false,
+  lastFiles: null,
+  flags: new Set(),  // "sheetIdx:r:c" خانات مشكوك فيها
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+/* ---------------- أدوات نصية ---------------- */
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+function toLatinDigits(s) {
+  return String(s).replace(/[٠-٩]/g, d => String(AR_DIGITS.indexOf(d)));
+}
+function isNumericish(v) {
+  if (v == null) return false;
+  const t = toLatinDigits(String(v)).trim().replace(/[٫,]/g, '.');
+  return /^-?\d+(\.\d+)?$/.test(t);
+}
+function num(v) {
+  return Number(toLatinDigits(String(v)).trim().replace(/[٫,]/g, '.'));
+}
+function normHeader(h) {
+  return String(h || '')
+    .replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function todayStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/* ---------------- الإعدادات: الواجهة ---------------- */
+const modal = $('#settingsModal');
+function openSettings() {
+  $('#inpKey').value = S.apiKey;
+  $('#inpProvider').value = S.provider;
+  $('#inpModel').value = S.model;
+  $('#inpBase').value = S.baseUrl;
+  $('#inpVerify').checked = S.verify;
+  $('#inpAbsent').checked = S.absent;
+  $('#inpNum').checked = S.num;
+  $('#inpSide').value = S.maxSide;
+  $('#lblSide').textContent = S.maxSide;
+  syncProviderUI();
+  modal.hidden = false;
+}
+function closeSettings() { modal.hidden = true; }
+function syncProviderUI() {
+  const isGemini = $('#inpProvider').value === 'gemini';
+  $('#fBase').hidden = isGemini;
+  $('#inpModel').placeholder = isGemini ? 'gemini-3.5-flash-lite' : 'qwen2.5-vl-72b-instruct:free';
+  $('#btnClear').hidden = !S.apiKey;
+}
+$('#btnSettings').onclick = openSettings;
+$('#btnCloseSettings').onclick = closeSettings;
+$('#btnErrSettings').onclick = openSettings;
+$('#btnErrSettings').addEventListener('click', () => { $('#errorBox').hidden = true; });
+$('#inpProvider').onchange = syncProviderUI;
+$('#inpSide').oninput = e => { $('#lblSide').textContent = e.target.value; };
+$('#btnSaveSettings').onclick = () => {
+  S.provider = $('#inpProvider').value;
+  S.apiKey = $('#inpKey').value.trim();
+  S.model = $('#inpModel').value.trim() || (S.provider === 'gemini' ? 'gemini-3.5-flash-lite' : '');
+  S.baseUrl = $('#inpBase').value.trim();
+  S.verify = $('#inpVerify').checked;
+  S.absent = $('#inpAbsent').checked;
+  S.num = $('#inpNum').checked;
+  S.maxSide = Number($('#inpSide').value);
+  saveSettings();
+  closeSettings();
+  refreshKeyHint();
+};
+$('#btnClear').onclick = () => {
+  S.apiKey = '';
+  saveSettings();
+  $('#inpKey').value = '';
+  refreshKeyHint();
+};
+function refreshKeyHint() {
+  const missing = !S.apiKey && S.provider === 'gemini';
+  $('#keyHint').hidden = !missing;
+}
+modal.addEventListener('click', e => { if (e.target === modal) closeSettings(); });
+
+/* ---------------- قراءة الملفات ---------------- */
+const fileInput = $('#fileInput');
+const cameraInput = $('#cameraInput');
+$('#btnPick').onclick = e => { e.stopPropagation(); fileInput.click(); };
+$('#btnCamera').onclick = e => { e.stopPropagation(); cameraInput.click(); };
+$('#drop').onclick = () => fileInput.click();
+$('#drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } };
+fileInput.onchange = () => { if (fileInput.files.length) start(fileInput.files); };
+cameraInput.onchange = () => { if (cameraInput.files.length) start(cameraInput.files); };
+
+['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => {
+  e.preventDefault(); $('#drop').classList.add('over');
+}));
+['dragleave', 'drop'].forEach(ev => $('#drop').addEventListener(ev, e => {
+  e.preventDefault(); $('#drop').classList.remove('over');
+}));
+$('#drop').addEventListener('drop', e => {
+  const f = e.dataTransfer?.files;
+  if (f && f.length) start(f);
+});
+
+async function fileToImagePage(file) {
+  // صورة عادية → dataURL مضغوطة
+  const bmp = await createImageBitmap(file);
+  return { dataUrl: bitmapToJpeg(bmp, S.maxSide), label: file.name };
+}
+
+function bitmapToJpeg(bmp, maxSide) {
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * scale));
+  const h = Math.max(1, Math.round(bmp.height * scale));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', 0.92);
+}
+
+async function pdfToPages(file) {
+  const buf = await file.arrayBuffer();
+  const doc = await pdfjs.getDocument({ data: buf }).promise;
+  const out = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const base = page.getViewport({ scale: 1 });
+    // نضبط العرض المستهدف على maxSide مع الحفاظ على أقصى دقة معقولة
+    const scale = Math.min(4, S.maxSide / base.width);
+    const vp = page.getViewport({ scale });
+    const c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push({ dataUrl: c.toDataURL('image/jpeg', 0.92), label: `صفحة ${p}` });
+  }
+  return out;
+}
+
+/* ---------------- نداء الموديل ---------------- */
+const SYSTEM_PROMPT = `أنت محرّك دقيق لتحويل صور الجداول (جداول درجات مدرسية عربية) إلى بيانات منظمة.
+اقرأ الجدول المرسوم في الصورة واستخرجه بالكامل.
+
+قواعد صارمة:
+1) انسخ محتوى كل خلية كما هو تمامًا: لا تترجم، لا تصحّح الإملاء، لا تعيد صياغة الأسماء، لا تغيّر ترتيب الأعمدة.
+2) اكتب كل الأرقام بأرقام لاتينية 0-9 (حوّل ٠١٢٣٤٥٦٧٨٩ إلى 0123456789).
+   خد بالك من الخط اليدوي: الرمز اللي شكله V أو ٧ هو 7، واللي شكله Λ أو ٨ هو 8، واللي شكله ٦ هو 6، و٥ هو 5، و٤ هو 4.
+   متكتبش أي حرف لاتيني (زي v) مكان رقم أبدًا.
+3) كل صف يجب أن يحتوي نفس عدد الأعمدة بالضبط. الخانة الفارغة تُكتب "" وليست null.
+4) لا تحذف صفًا، ولا تدمج صفين، ولا تخترع اسمًا أو رقمًا غير موجود. عدد الصفوف في الناتج لازم يساوي عدد صفوف البيانات المرئية.
+5) إذا كانت خانة غير مقروءة بشكل قاطع اكتب فيها "؟" بدل التخمين.
+6) الأعمدة: استخدم عناوين الأعمدة كما هي مكتوبة في رأس الجدول. لو مفيش رأس واضح، سمّها "عمود 1"، "عمود 2"…`;
+const ABSENT_RULE = `
+7) الغياب: الطالب الغائب تُكتب درجاته بحرف أو شخبطة (غالبًا "س") بدل الأرقام، أو يُظلَّل صفه بقلم تحديد، أو تُخطَّ خاناته الخمس بخط أحمر.
+   في هذه الحالة اكتب "غ" في خانات الدرجات الخمس (الاختبارات الشهرية، المواظبة، الواجبات، التقييم الأسبوعي، الدرجة النهائية) واكتب "غياب" في عمود الملاحظات. لا تترك خانات صف الغياب فارغة.
+8) التصحيح بالقلم الأحمر: لو رقم مكتوب بالقلم الأحمر فوق رقم آخر في نفس الخانة، فاكتب الرقم الأحمر (الأحدث) هو القيمة.
+9) لو خانة واحدة بس عليها علامة X أو خط أحمر فوق رقم مقروء، اقرأ الرقم واكتبه ولا تعتبرها غيابًا.
+10) أضف عمودًا أخيرًا باسم "ملاحظات" إذا وُجدت أي علامات أو كتابات هامشية في الصفحة، وإلا فلا تضفه.`;
+
+const SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    columns: { type: 'ARRAY', items: { type: 'STRING' } },
+    rows: { type: 'ARRAY', items: { type: 'ARRAY', items: { type: 'STRING' } } },
+    page_note: { type: 'STRING' },
+  },
+  required: ['columns', 'rows'],
+};
+
+function userPrompt(pageIdx, total) {
+  return `هذه صفحة ${pageIdx} من ${total} من كشف درجات.
+استخرج جدول البيانات كاملًا وأعِد JSON بالمخطط: columns (عناوين الأعمدة بالترتيب من اليمين إلى اليسار) و rows (كل صف مصفوفة نصوص بنفس طول columns) و page_note (أي عنوان أو ملاحظة مكتوبة أعلى/أسفل الجدول مثل الفصل أو رقم الكشف، وإلا فسلسلة فارغة).
+لا تُرجع أي شيء خارج JSON.`;
+}
+
+async function callGemini(imgDataUrl, prompt, modelOverride) {
+  const model = modelOverride || activeModel || S.model;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const b64 = imgDataUrl.split(',')[1];
+  const body = {
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT + (S.absent ? ABSENT_RULE : '') }] },
+    contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      responseSchema: SCHEMA,
+      maxOutputTokens: 32768,
+    },
+  };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.apiKey },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new ApiError(await readApiError(res), res.status);
+  const data = await res.json();
+  const cand = data.candidates?.[0];
+  const txt = (cand?.content?.parts || []).map(p => p.text || '').join('');
+  if (!txt) throw new ApiError('الموديل رجّع رد فاضي. جرّب تاني أو غيّر الموديل.', 0);
+  if (cand?.finishReason === 'MAX_TOKENS') throw new ApiError('الرد اتقطع (جدول كبير جدًا لصفحة واحدة). قلّل حجم الصورة أو جرّب موديل تاني.', 0);
+  return parseJsonLoose(txt);
+}
+
+async function callOpenAICompat(imgDataUrl, prompt) {
+  const base = (S.baseUrl || '').replace(/\/+$/, '');
+  const url = `${base}/chat/completions`;
+  const body = {
+    model: S.model,
+    temperature: 0,
+    max_tokens: 8192,
+    response_format: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: SYSTEM_PROMPT + (S.absent ? ABSENT_RULE : '') + '\nأرجع JSON فقط بالمفاتيح columns و rows و page_note.' },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: imgDataUrl } },
+        ],
+      },
+    ],
+  };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${S.apiKey}` },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new ApiError(await readApiError(res), res.status);
+  const data = await res.json();
+  const txt = data.choices?.[0]?.message?.content || '';
+  if (!txt) throw new ApiError('الموديل رجّع رد فاضي.', 0);
+  return parseJsonLoose(txt);
+}
+
+class ApiError extends Error {
+  constructor(msg, status) { super(msg); this.status = status; }
+}
+
+async function readApiError(res) {
+  let detail = '';
+  try {
+    const j = await res.json();
+    detail = j?.error?.message || JSON.stringify(j).slice(0, 300);
+  } catch { try { detail = (await res.text()).slice(0, 300); } catch { } }
+  if (res.status === 400 && /API key not valid/i.test(detail)) return 'المفتاح غلط أو مش مفعّل. راجع المفتاح في الإعدادات.';
+  if (res.status === 401 || res.status === 403) return `المفتاح مرفوض (${res.status}). راجع المفتاح والصلاحيات.\n${detail}`;
+  if (res.status === 429) return 'تجاوزت حد الاستخدام المجاني مؤقتًا. استنى دقيقة وحاول تاني.';
+  if (res.status >= 500) return 'خدمة الموديل مش متاحة دلوقتي. حاول تاني بعد شوية.';
+  return `خطأ من الـAPI (${res.status}): ${detail}`;
+}
+
+function parseJsonLoose(txt) {
+  let t = String(txt).trim();
+  t = t.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+  try { return JSON.parse(t); } catch { }
+  const i = t.indexOf('{'), j = t.lastIndexOf('}');
+  if (i >= 0 && j > i) {
+    try { return JSON.parse(t.slice(i, j + 1)); } catch { }
+  }
+  throw new ApiError('رد الموديل مش JSON صالح. حاول تاني.', 0);
+}
+
+async function withRetry(fn, tries = 3) {
+  let wait = 2500;
+  for (let i = 0; i < tries; i++) {
+    try { return await fn(); }
+    catch (e) {
+      const retriable = e instanceof ApiError && (e.status === 429 || e.status === 503 || e.status === 500 || e.status === 0);
+      if (!retriable || i === tries - 1) throw e;
+      await sleep(wait); wait *= 2.2;
+    }
+  }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const FALLBACKS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
+let activeModel = null;
+
+async function callModel(img, prompt) {
+  if (S.provider !== 'gemini') return withRetry(() => callOpenAICompat(img, prompt));
+  const first = activeModel || S.model;
+  const chain = [first, ...FALLBACKS.filter(m => m !== first)];
+  let lastErr = null;
+  for (const m of chain) {
+    try {
+      const out = await withRetry(() => callGemini(img, prompt, m));
+      if (m !== first) setProgress($('#progTitle').textContent, `الموديل ${first} مشغول — شغّال على ${m}`);
+      activeModel = m;
+      return out;
+    } catch (e) {
+      lastErr = e;
+      const busy = e instanceof ApiError && (e.status === 503 || e.status === 500);
+      if (!busy) throw e;
+    }
+  }
+  throw lastErr || new ApiError('كل الموديلات مشغولة دلوقتي. حاول بعد دقيقة.', 503);
+}
+
+/* ---------------- تنقية الناتج ---------------- */
+function normalizeTable(raw) {
+  let cols = Array.isArray(raw.columns) ? raw.columns.map(c => String(c ?? '').trim()) : [];
+  let rows = Array.isArray(raw.rows) ? raw.rows.map(r => (Array.isArray(r) ? r.map(c => (c == null ? '' : String(c))) : [])) : [];
+
+  // لو أول صف هو نفسه رأس الجدول، احذفه
+  if (rows.length && cols.length && rows[0].length === cols.length) {
+    const same = rows[0].filter((c, i) => normHeader(c) === normHeader(cols[i])).length;
+    if (same >= Math.max(2, Math.ceil(cols.length * 0.7))) rows.shift();
+  }
+  // توحيد الطول
+  const width = Math.max(cols.length, ...rows.map(r => r.length), 1);
+  while (cols.length < width) cols.push(`عمود ${cols.length + 1}`);
+  rows = rows.map(r => { const x = r.slice(0, width); while (x.length < width) x.push(''); return x; });
+  // حذف صفوف فارغة تمامًا
+  rows = rows.filter(r => r.some(c => String(c).trim() !== ''));
+  // أرقام لاتينية
+  rows = rows.map(r => r.map(c => toLatinDigits(c)));
+  return { columns: cols, rows };
+}
+
+/* ---------------- التدفّق الرئيسي ---------------- */
+async function start(fileList) {
+  if (state.busy) return;
+  if (!S.apiKey) { openSettings(); return; }
+  if (navigator.onLine === false) {
+    showError('مفيش اتصال بالنت. قراءة صورة جديدة محتاجة نت لأن الموديل على سيرفرات جوجل.\nتقدر تفتح الجداول المحفوظة على جهازك، تعدّلها، وتحمّلها إكسل من غير نت.');
+    $('#start').hidden = false;
+    return;
+  }
+  const files = [...fileList];
+  state.lastFiles = files;
+  setBusy(true);
+  $('#errorBox').hidden = true;
+  $('#result').hidden = true;
+  $('#start').hidden = true;
+  showProgress(true);
+  setSteps([{ t: 'تجهيز الصفحات', s: 'now' }]);
+
+  try {
+    const pages = [];
+    for (const f of files) {
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) pages.push(...await pdfToPages(f));
+      else pages.push(await fileToImagePage(f));
+    }
+    if (!pages.length) throw new Error('مفيش صفحات مقروءة في الملف.');
+
+    state.sheets = [];
+    state.flags.clear();
+
+    for (let i = 0; i < pages.length; i++) {
+      setProgress(`قراءة الصفحة ${i + 1} من ${pages.length}`, `دقة ${S.maxSide}px · ${S.model}`);
+      setSteps(buildSteps(i, pages.length, 'read'));
+      const raw = await callModel(pages[i].dataUrl, userPrompt(i + 1, pages.length));
+      let table = normalizeTable(raw);
+      let note = raw.page_note || '';
+
+      if (S.verify && table.rows.length > 3) {
+        setProgress(`مراجعة الصفحة ${i + 1} من ${pages.length}`, 'مراجعة خلية بخلية');
+        setSteps(buildSteps(i, pages.length, 'verify'));
+        const fixed = await verifyPage(pages[i].dataUrl, table);
+        if (fixed && fixed.rows.length) table = fixed;
+      }
+      mergePage(table, note, pages.length, i);
+    }
+
+    if (!state.sheets.length || !state.sheets[0].rows.length) throw new Error('الموديل مرجّعش أي صفوف. جرّب صورة أوضح أو دقة أعلى من الإعدادات.');
+
+    // ترتيب الأعمدة بشكل ثابت (الموديل بيرجّعها معكوسة أحيانًا)
+    for (const sh of state.sheets) reorderCanonical(sh);
+    // صفحات الـPDF ممكن تكون مش بالترتيب → نرتّب حسب رقم الجلوس لو موجود
+    state.autoSorted = false;
+    for (const sh of state.sheets) {
+      const seat = findSeatCol(sh);
+      if (seat >= 0 && sh.rows.length > 1) { sortSheet(sh, seat); state.autoSorted = true; }
+    }
+    if (state.sheets.length === 1) state.sheets[0].name = 'الجدول';
+    state.active = 0;
+    renderAll();
+    $('#result').hidden = false;
+    showProgress(false);
+    runQuality(true);
+    saveLast();
+  } catch (e) {
+    showProgress(false);
+    showError(e?.message || String(e));
+    $('#start').hidden = false;
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function verifyPage(img, table) {
+  const payload = JSON.stringify({ columns: table.columns, rows: table.rows });
+  const p = `دي نتيجة استخراج أولية لصفحة من كشف درجات:
+${payload}
+
+راجعها مقابل الصورة خلية بخلية. صحّح أي رقم أو اسم أو خانة ناقصة أو صف ناقص أو صف زائد.
+راعِ خصوصًا: الأرقام المكتوبة بخط اليد، الأصفار والأرقام المتشابهة (2/3، 6/7، 4/5)، وترتيب الأعمدة من اليمين لليسار.
+أعِد JSON كامل بنفس المخطط (columns و rows) بعد التصحيح، بدون أي شرح.`;
+  try {
+    const out = await callModel(img, p);
+    return normalizeTable(out);
+  } catch {
+    return null; // المراجعة اختيارية: لو فشلت نكمل بالنتيجة الأولى
+  }
+}
+
+function classFromNote(note) {
+  const m = String(note || '').match(/الفصل[^0-9\u0660-\u0669]{0,8}([0-9\u0660-\u0669]+\s*[\/\\-]\s*[0-9\u0660-\u0669]+)/);
+  return m ? toLatinDigits(m[1].replace(/\s+/g, '')) : '';
+}
+
+function addClassColumn(table, cls) {
+  if (!cls) return;
+  if (table.columns.some(c => /الفصل/.test(String(c)))) return;
+  const nameIdx = table.columns.findIndex(c => /الاسم|اسم الطالب/.test(String(c)));
+  const at = nameIdx >= 0 ? nameIdx + 1 : table.columns.length;
+  table.columns.splice(at, 0, 'الفصل');
+  table.rows.forEach(r => r.splice(at, 0, cls));
+}
+
+
+const CANON = ['م', 'رقم الجلوس', 'الاسم', 'الفصل', 'الاختبارات الشهرية', 'المواظبة', 'الواجبات', 'التقييم الأسبوعي', 'الدرجة النهائية', 'ملاحظات'];
+function canonRank(h) {
+  const n = normHeader(h);
+  if (/^م$/.test(n)) return 0;
+  if (/جلوس/.test(n)) return 1;
+  if (/الاسم|اسم الطالب/.test(n)) return 2;
+  if (/الفصل/.test(n)) return 3;
+  if (/اختبار/.test(n)) return 4;
+  if (/مواظب/.test(n)) return 5;
+  if (/واجب/.test(n)) return 6;
+  if (/اسبوع/.test(n)) return 7;
+  if (/نهائي|المجموع/.test(n)) return 8;
+  if (/ملاحظ/.test(n)) return 9;
+  return 99;
+}
+function reorderCanonical(sh) {
+  const order = sh.columns.map((h, i) => ({ h, i, r: canonRank(h) }));
+  if (order.some(o => o.r === 99)) return; // أعمدة مش معروفة → منسيبها زي ما هي
+  const sorted = [...order].sort((a, b) => a.r - b.r);
+  if (sorted.every((o, k) => o.i === k)) return;
+  sh.columns = sorted.map(o => o.h);
+  sh.rows = sh.rows.map(r => sorted.map(o => r[o.i] ?? ''));
+}
+
+function mergePage(table, note, totalPages, pageIdx) {
+  addClassColumn(table, classFromNote(note));
+  const label = note && note.trim() ? note.trim().slice(0, 28) : `صفحة ${pageIdx + 1}`;
+  const last = state.sheets[state.sheets.length - 1];
+  if (last && sameShape(last.columns, table.columns)) {
+    if (last.columns.length !== table.columns.length ||
+        last.columns.some((h, i) => normHeader(h) !== normHeader(table.columns[i]))) {
+      last.rows.push(...alignTo(last, table));
+    } else {
+      last.rows.push(...table.rows);
+    }
+    return;
+  }
+  state.sheets.push({ name: label, columns: table.columns, rows: table.rows, page: pageIdx + 1 });
+}
+
+function sameShape(a, b) {
+  if (!a || !b || !a.length || !b.length) return false;
+  const setB = new Set(b.map(normHeader));
+  const hits = a.filter(h => setB.has(normHeader(h))).length;
+  return hits >= Math.max(2, Math.ceil(Math.min(a.length, b.length) * 0.6));
+}
+
+// إعادة ترتيب جدول جديد على أعمدة الجدول الموجود بالاسم (الموديل بيرجّع ترتيب مختلف أحيانًا)
+function alignTo(target, table) {
+  const map = new Map(table.columns.map((h, i) => [normHeader(h), i]));
+  const rows = table.rows.map(r => target.columns.map((h) => {
+    const i = map.get(normHeader(h));
+    return i === undefined ? '' : (r[i] ?? '');
+  }));
+  // أي عمود جديد مش موجود نضيفه في الآخر
+  const extra = table.columns
+    .map((h, i) => ({ h, i }))
+    .filter(({ h }) => !target.columns.some(t => normHeader(t) === normHeader(h)));
+  for (const { h, i } of extra) {
+    target.columns.push(h);
+    target.rows.forEach(r => r.push(''));
+    rows.forEach(r => r.push(table.rows[rows.indexOf(r)] ? table.rows[rows.indexOf(r)][i] ?? '' : ''));
+  }
+  return rows;
+}
+
+/* ---------------- تقدّم ---------------- */
+function buildSteps(pageIdx, total, phase) {
+  const out = [];
+  for (let i = 0; i < total; i++) {
+    if (i < pageIdx || (i === pageIdx && phase === 'verify')) out.push({ t: `صفحة ${i + 1}: تم`, s: 'done' });
+    else if (i === pageIdx) out.push({ t: `صفحة ${i + 1}: قراءة`, s: 'now' });
+    else out.push({ t: `صفحة ${i + 1}`, s: '' });
+  }
+  return out;
+}
+function showProgress(on) { $('#progress').hidden = !on; if (on) $('#spinner').classList.remove('done'); }
+function setProgress(title, sub) {
+  $('#progTitle').textContent = title;
+  $('#progSub').textContent = sub || '';
+}
+function setSteps(steps) {
+  $('#progSteps').innerHTML = steps.map(s => `<li class="${s.s}">${esc(s.t)}</li>`).join('');
+}
+function showError(msg) {
+  $('#errorText').textContent = msg;
+  $('#errorBox').hidden = false;
+}
+function setBusy(b) {
+  state.busy = b;
+  $$('.btn').forEach(x => { if (x.id !== 'btnErrSettings') x.disabled = b && !x.classList.contains('ghost'); });
+}
+
+/* ---------------- العرض ---------------- */
+function currentSheet() { return state.sheets[state.active]; }
+
+function renderAll() {
+  renderTabs();
+  renderGrid();
+}
+
+function renderTabs() {
+  const tabs = $('#tabs');
+  tabs.innerHTML = '';
+  if (state.sheets.length < 2) { tabs.hidden = true; return; }
+  tabs.hidden = false;
+  state.sheets.forEach((sh, i) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (i === state.active ? ' on' : '');
+    b.textContent = `${sh.name} · ${sh.rows.length}`;
+    b.onclick = () => { state.active = i; renderAll(); $('#quality').hidden = true; };
+    tabs.appendChild(b);
+  });
+}
+
+function renderGrid() {
+  const sh = currentSheet();
+  const t = $('#grid');
+  if (!sh) { t.innerHTML = ''; return; }
+  const head = sh.columns.map((c, i) =>
+    `<th class="col-head" contenteditable="true" data-h="${i}" dir="auto">${esc(c)}</th>`).join('');
+  const body = sh.rows.map((r, ri) => {
+    const cells = r.map((c, ci) => {
+      const cls = cellClass(sh, ri, ci, c);
+      return `<td contenteditable="true" data-r="${ri}" data-c="${ci}" dir="auto" class="${cls}">${esc(c)}</td>`;
+    }).join('');
+    return `<tr><th>${ri + 1}</th>${cells}<td class="delcell" contenteditable="false"><button class="rowdel" data-del="${ri}" title="حذف الصف">✕</button></td></tr>`;
+  }).join('');
+  t.innerHTML = `<thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body}</tbody>`;
+
+  // تعديل الخانات
+  t.querySelectorAll('td[contenteditable]').forEach(td => {
+    td.addEventListener('input', () => {
+      const r = +td.dataset.r, c = +td.dataset.c;
+      sh.rows[r][c] = td.textContent;
+      saveLast();
+    });
+    td.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); moveFocus(td, 1, 0); }
+      else if (e.key === 'Tab') { e.preventDefault(); moveFocus(td, 0, e.shiftKey ? -1 : 1); }
+    });
+    td.addEventListener('blur', () => {
+      const r = +td.dataset.r, c = +td.dataset.c;
+      td.textContent = sh.rows[r][c];
+      td.className = cellClass(sh, r, c, sh.rows[r][c]);
+    });
+  });
+  t.querySelectorAll('th[contenteditable]').forEach(th => {
+    th.addEventListener('input', () => { sh.columns[+th.dataset.h] = th.textContent; saveLast(); });
+    th.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); th.blur(); } });
+  });
+  t.querySelectorAll('.rowdel').forEach(b => {
+    b.onclick = () => {
+      const i = +b.dataset.del;
+      sh.rows.splice(i, 1);
+      renderGrid(); saveLast();
+    };
+  });
+}
+
+function cellClass(sh, r, c, v) {
+  const cls = [];
+  if (isNumericish(v) && String(v).trim() !== '') cls.push('num');
+  if (state.flags.has(`${state.active}:${r}:${c}`)) cls.push(String(v).trim() === '؟' ? 'flag-unk' : 'flag');
+  return cls.join(' ');
+}
+
+function moveFocus(td, dr, dc) {
+  const r = +td.dataset.r + dr, c = +td.dataset.c + dc;
+  const next = $(`td[data-r="${r}"][data-c="${c}"]`, $('#grid'));
+  if (next) { next.focus(); placeCaretEnd(next); }
+}
+
+function placeCaretEnd(el) {
+  const sel = window.getSelection();
+  const r = document.createRange();
+  r.selectNodeContents(el); r.collapse(false);
+  sel.removeAllRanges(); sel.addRange(r);
+}
+
+/* ---------------- أدوات الجدول ---------------- */
+$('#btnAddRow').onclick = () => {
+  const sh = currentSheet(); if (!sh) return;
+  sh.rows.push(new Array(sh.columns.length).fill(''));
+  renderGrid();
+  const wrap = $('.grid-wrap'); wrap.scrollTop = wrap.scrollHeight;
+};
+$('#btnAddCol').onclick = () => {
+  const sh = currentSheet(); if (!sh) return;
+  sh.columns.push(`عمود ${sh.columns.length + 1}`);
+  sh.rows.forEach(r => r.push(''));
+  renderGrid();
+};
+$('#btnNew').onclick = () => {
+  state.sheets = []; state.flags.clear();
+  $('#result').hidden = true;
+  $('#start').hidden = false;
+  $('#quality').hidden = true;
+  showProgress(false);
+  refreshKeyHint();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+$('#btnRetry').onclick = () => {
+  $('#errorBox').hidden = true;
+  if (state.lastFiles) start(state.lastFiles);
+};
+
+/* ---------------- فحص الجودة ---------------- */
+function findSeatCol(sh) {
+  let i = sh.columns.findIndex(h => /جلوس|رقم\s*الطالب|كود/.test(String(h)));
+  if (i >= 0) return i;
+  // احتياطي: عمود كله أرقام صحيحة متزايدة
+  for (let c = 0; c < sh.columns.length; c++) {
+    const vals = sh.rows.map(r => r[c]).filter(v => String(v).trim() !== '');
+    if (vals.length < Math.max(4, sh.rows.length * 0.7)) continue;
+    if (!vals.every(isNumericish)) continue;
+    const nums = vals.map(num);
+    const uniq = new Set(nums).size;
+    if (uniq >= nums.length * 0.9 && nums.every(n => n >= 0 && n < 100000)) return c;
+  }
+  return -1;
+}
+
+function serialCols(sh) {
+  const out = new Set();
+  sh.columns.forEach((h, c) => {
+    const head = String(h || '').trim();
+    if (/^(م|#|ت|مسلسل|م\.)$/.test(head) || /مسلسل/.test(head)) { out.add(c); return; }
+    const vals = sh.rows.map(r => String(r[c] ?? '').trim()).filter(Boolean);
+    if (vals.length < Math.max(3, sh.rows.length * 0.8)) return;
+    if (!vals.every(isNumericish)) return;
+    const eq = sh.rows.filter((r, i) => String(r[c] ?? '').trim() !== '' && num(r[c]) === i + 1).length;
+    if (eq >= vals.length * 0.9) out.add(c);
+  });
+  return out;
+}
+
+function findTotalCol(sh) {
+  return sh.columns.findIndex(h => /نهائي|المجموع|الدرجة\s*النهائية|الإجمالي|الاجمالي/.test(String(h)));
+}
+
+const ABSENT_TOKENS = new Set(['غ', 'غائب', 'غياب', 'غ ', '-', '—']);
+
+function analyze(sh) {
+  const out = { rows: sh.rows.length, seatCol: findSeatCol(sh), missing: [], dup: [], badSeat: [], sumBad: [], empty: 0, unknown: 0, absent: 0 };
+  const seat = out.seatCol;
+  if (seat >= 0) {
+    const seen = new Map();
+    sh.rows.forEach((r, i) => {
+      const v = String(r[seat] ?? '').trim();
+      if (!v) { out.badSeat.push(i); return; }
+      if (!isNumericish(v)) { out.badSeat.push(i); return; }
+      const n = num(v);
+      if (seen.has(n)) out.dup.push({ n, rows: [seen.get(n) + 1, i + 1] });
+      else seen.set(n, i);
+    });
+    const nums = [...seen.keys()].sort((a, b) => a - b);
+    if (nums.length) {
+      const min = nums[0], max = nums[nums.length - 1];
+      if (max - min + 1 <= 400) {
+        for (let n = min; n <= max; n++) if (!seen.has(n)) out.missing.push(n);
+      }
+    }
+  }
+  const total = findTotalCol(sh);
+  const skip = serialCols(sh);
+  if (seat >= 0) skip.add(seat);
+  sh.rows.forEach((r, i) => {
+    r.forEach(c => {
+      const v = String(c ?? '').trim();
+      if (v === '') out.empty++;
+      else if (v === '؟') out.unknown++;
+      else if (ABSENT_TOKENS.has(v)) out.absent++;
+    });
+    if (total >= 0 && isNumericish(r[total])) {
+      const comps = [];
+      for (let c = 0; c < total; c++) {
+        if (skip.has(c)) continue;
+        if (isNumericish(r[c]) && String(r[c]).trim() !== '') comps.push(num(r[c]));
+      }
+      if (comps.length >= 2) {
+        const sum = comps.reduce((a, b) => a + b, 0);
+        if (Math.abs(sum - num(r[total])) > 0.001) out.sumBad.push({ row: i + 1, sum, got: num(r[total]) });
+      }
+    }
+  });
+  return out;
+}
+
+function runQuality(silentIfClean) {
+  const sh = currentSheet();
+  if (!sh) return;
+  const a = analyze(sh);
+  state.flags.clear();
+  const box = $('#quality');
+  const lines = [];
+  let problems = 0;
+
+  if (a.seatCol >= 0) {
+    if (a.missing.length) {
+      problems++;
+      lines.push(`<li><span class="bad">أرقام جلوس ناقصة (${a.missing.length}):</span> ${a.missing.slice(0, 30).join('، ')}${a.missing.length > 30 ? '…' : ''} — يعني صف كامل ناقص أو رقم اتقرأ غلط.</li>`);
+    }
+    if (a.dup.length) {
+      problems++;
+      lines.push(`<li><span class="bad">أرقام جلوس مكرّرة:</span> ${a.dup.slice(0, 10).map(d => `${d.n} (صفوف ${d.rows.join(' و')})`).join('، ')}</li>`);
+    }
+    if (a.badSeat.length) {
+      problems++;
+      lines.push(`<li><span class="warn">خانات رقم جلوس فاضية أو غير رقمية:</span> صفوف ${a.badSeat.slice(0, 20).map(i => i + 1).join('، ')}</li>`);
+      a.badSeat.forEach(i => state.flags.add(`${state.active}:${i}:${a.seatCol}`));
+    }
+  }
+  if (a.sumBad.length) {
+    problems++;
+    a.sumBad.slice(0, 40).forEach(x => state.flags.add(`${state.active}:${x.row - 1}:${findTotalCol(sh)}`));
+    lines.push(`<li><span class="warn">مجموع الدرجات مش مطابق للدرجة النهائية في ${a.sumBad.length} صف:</span>
+      ${a.sumBad.slice(0, 12).map(x => `صف ${x.row}: المجموع ${x.sum} ≠ ${x.got}`).join('، ')}${a.sumBad.length > 12 ? '…' : ''}
+      <button class="btn ghost fixbtn" id="btnFixSum">صحّح النهائي من المجموع</button></li>`);
+  }
+  if (a.unknown) {
+    problems++;
+    lines.push(`<li><span class="bad">${a.unknown} خانة غير مقروءة (؟)</span> — محتاجة مراجعة يدوية.</li>`);
+  }
+  if (a.empty) {
+    problems++;
+    lines.push(`<li><span class="warn">${a.empty} خانة فاضية</span> — لو المفروض كل الخانات مليانة، راجعها.</li>`);
+  }
+  if (a.absent) lines.push(`<li><span class="ok">${a.absent} خانة غياب (غ)</span> — متسجّلة.</li>`);
+
+  // كشف أعمدة المعادلات من البيانات نفسها
+  try {
+    const rels = detectRelations(sh.columns, sh.rows);
+    sh.relations = rels;
+    describeRelations(sh.columns, rels).forEach(d => {
+      lines.push(`<li><span class="ok">معادلة: ${d.text}</span> — الخلية دي هتتكتب معادلة في الإكسل، وأي تعديل في الأعمدة بتاعتها هيحدّثها.</li>`);
+    });
+  } catch (e) { /* لو حصل خطأ منكملش عادي */ }
+
+  const counts = [];
+  if (a.missing.length) counts.push(`ناقصة ${a.missing.length}`);
+  if (a.dup.length) counts.push(`مكرّرة ${a.dup.length}`);
+  if (a.sumBad.length) counts.push(`مجموع غير مطابق ${a.sumBad.length}`);
+  if (a.unknown) counts.push(`غير مقروء ${a.unknown}`);
+  if (a.empty) counts.push(`فاضي ${a.empty}`);
+
+  const head = problems
+    ? `<h3>فحص الجودة · ${a.rows} صف · <span class="bad">${problems} مشكلة</span></h3>
+       <p class="muted">${counts.join(' · ')}</p>`
+    : `<h3>فحص الجودة · ${a.rows} صف · <span class="ok">تمام</span></h3>
+       <p class="muted">${a.seatCol >= 0 ? 'أرقام الجلوس متسلسلة بدون فراغات. ' : ''}${state.autoSorted ? 'تم الترتيب حسب رقم الجلوس تلقائيًا.' : ''}</p>`;
+
+  box.innerHTML = head + (lines.length
+    ? `<details ${problems ? '' : 'open'}><summary>${problems ? 'التفاصيل' : 'ملاحظات'}</summary><ul>${lines.join('')}</ul></details>`
+    : '<p class="muted">مفيش حاجة مقلقة في الفحص الآلي. الفحص مش بديل عن مراجعة العين، خصوصًا في الأرقام المكتوبة بخط اليد.</p>');
+  box.hidden = false;
+  const fix = $('#btnFixSum');
+  if (fix) fix.onclick = () => {
+    const sh2 = currentSheet(), total = findTotalCol(sh2), seat = findSeatCol(sh2);
+    const skip = serialCols(sh2);
+    if (seat >= 0) skip.add(seat);
+    sh2.rows.forEach(r => {
+      if (!isNumericish(r[total])) return;
+      const comps = [];
+      for (let c = 0; c < total; c++) {
+        if (skip.has(c)) continue;
+        if (isNumericish(r[c]) && String(r[c]).trim() !== '') comps.push(num(r[c]));
+      }
+      if (comps.length >= 2) r[total] = String(comps.reduce((a, b) => a + b, 0));
+    });
+    renderGrid(); runQuality(true);
+  };
+  renderGrid();
+  if (!silentIfClean) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+$('#btnCheck').onclick = () => runQuality(false);
+
+/* ---------------- ترتيب ---------------- */
+function sortSheet(sh, seat) {
+  sh.rows = sh.rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => {
+      const av = isNumericish(a.r[seat]) ? num(a.r[seat]) : Infinity;
+      const bv = isNumericish(b.r[seat]) ? num(b.r[seat]) : Infinity;
+      return av - bv || a.i - b.i;
+    })
+    .map(x => x.r);
+}
+
+$('#btnSort').onclick = () => {
+  const sh = currentSheet(); if (!sh) return;
+  const seat = findSeatCol(sh);
+  if (seat < 0) { alert('مش لاقي عمود أرقام الجلوس.'); return; }
+  sortSheet(sh, seat);
+  renderGrid(); runQuality(true);
+};
+
+/* ---------------- إكسل ---------------- */
+$('#btnXlsx').onclick = () => {
+  state.sheets.forEach(sh => { delete sh.relations; });
+  const wb = makeWorkbook(XLSX, state.sheets);
+  const totalRows = state.sheets.reduce((n, s) => n + s.rows.length, 0);
+  XLSX.writeFile(wb, `جدول-${todayStamp()}-${totalRows}صف.xlsx`, { compression: true });
+};
+
+/* ---------------- أوفلاين + PWA + حفظ آخر جدول ---------------- */
+const STORE = 'jadawil.last.v1';
+
+function saveLast() {
+  try {
+    if (!state.sheets.length) return;
+    localStorage.setItem(STORE, JSON.stringify({ sheets: state.sheets, active: state.active, at: Date.now() }));
+  } catch { }
+}
+
+function restoreLast() {
+  try {
+    const raw = localStorage.getItem(STORE);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (!d?.sheets?.length) return false;
+    state.sheets = d.sheets;
+    state.active = d.active || 0;
+    renderAll();
+    $('#result').hidden = false;
+    $('#start').hidden = true;
+    showProgress(false);
+    runQuality(true);
+    const when = new Date(d.at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
+    $('#quality').insertAdjacentHTML('afterbegin',
+      `<p class="muted" style="margin-bottom:6px">دي آخر نتيجة محفوظة على جهازك (${esc(when)}). تقدر تراجعها وتحمّلها إكسل من غير نت.</p>`);
+    return true;
+  } catch { return false; }
+}
+
+function setNet(on) {
+  let bar = document.getElementById('netbar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'netbar';
+    bar.className = 'netbar';
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+  bar.hidden = on;
+  bar.textContent = 'مفيش اتصال بالنت — تقدر تراجع الجداول المحفوظة وتحمّل إكسل، لكن قراءة صورة جديدة محتاجة نت.';
+}
+window.addEventListener('online', () => { setNet(true); refreshKeyHint(); });
+window.addEventListener('offline', () => setNet(false));
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+  });
+}
+
+/* ---------------- بدء ---------------- */
+setNet(navigator.onLine !== false);
+refreshKeyHint();
+if (!restoreLast() && !S.apiKey) {
+  setTimeout(() => { if (!S.apiKey) openSettings(); }, 600);
+}
+if (!S.apiKey) {
+  setTimeout(() => { if (!S.apiKey) openSettings(); }, 600);
+}

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>جداول — من صورة إلى إكسل</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="جداول">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></span>
+    <div>
+      <h1>جداول</h1>
+      <p>صورة أو PDF ← جدول قابل للتعديل ← إكسل</p>
+    </div>
+  </div>
+  <button id="btnSettings" class="icon-btn" title="الإعدادات" aria-label="الإعدادات">⚙</button>
+</header>
+
+<main>
+
+  <!-- ===== شاشة البداية ===== -->
+  <section id="start" class="card">
+    <div id="drop" class="drop" tabindex="0">
+      <div class="drop-icon" aria-hidden="true"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="1.4" stroke-linecap="round"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h4"/></svg></div>
+      <p class="drop-title">اسحب صورة أو PDF هنا</p>
+      <p class="drop-sub">أو اضغط للاختيار من الملفات — تقدر تختار أكثر من صورة</p>
+      <div class="row">
+        <button class="btn primary" id="btnPick">اختر ملف</button>
+        <button class="btn" id="btnCamera">صوّر الجدول</button>
+      </div>
+      <p class="hint" id="keyHint" hidden>
+        محتاج مفتاح API أولاً. اضغط ⚙ فوق وحطّ المفتاح (مجاني من Google AI Studio).
+      </p>
+    </div>
+    <ul class="tips">
+      <li>صور واضحة وبإضاءة جيدة = دقة أعلى. صوّر الجدول كامل في إطار واحد.</li>
+      <li>PDF متعدد الصفحات مدعوم — كل صفحة تُقرأ لوحدها ثم تُدمج.</li>
+      <li>بعد القراءة تراجع الجدول وتصلّح أي خانة قبل التحميل.</li>
+      <li>الصور بتتبعت لمزوّد الموديل اللي تختاره (Google) وقت القراءة بس. مفيش سيرفر بيحفظ صورك، ومفيش حد تاني بيشوفها.</li>
+    </ul>
+  </section>
+
+  <!-- ===== شريط التقدّم ===== -->
+  <section id="progress" class="card" hidden>
+    <div class="prog-head">
+      <span class="spinner" id="spinner"></span>
+      <strong id="progTitle">جاري القراءة…</strong>
+    </div>
+    <p id="progSub" class="muted"></p>
+    <ol id="progSteps" class="steps"></ol>
+  </section>
+
+  <!-- ===== خطأ ===== -->
+  <section id="errorBox" class="card error" hidden>
+    <strong>حصلت مشكلة</strong>
+    <p id="errorText"></p>
+    <div class="row">
+      <button class="btn" id="btnRetry">حاول تاني</button>
+      <button class="btn ghost" id="btnErrSettings">الإعدادات</button>
+    </div>
+  </section>
+
+  <!-- ===== النتيجة ===== -->
+  <section id="result" hidden>
+    <div class="tabs" id="tabs"></div>
+
+    <div class="toolbar">
+      <button class="btn primary" id="btnXlsx">تحميل إكسل</button>
+      <button class="btn" id="btnCheck">فحص الجودة</button>
+      <button class="btn" id="btnSort">ترتيب</button>
+      <button class="btn" id="btnAddRow">+ صف</button>
+      <button class="btn" id="btnAddCol">+ عمود</button>
+      <button class="btn ghost" id="btnNew">ملف جديد</button>
+    </div>
+
+    <div id="quality" class="quality" hidden></div>
+
+    <div class="grid-wrap">
+      <table id="grid" class="grid"></table>
+    </div>
+    <p class="hint">اضغط أي خانة لتعديلها. Enter ينزل للخانة اللي تحتها. الأرقام تتحوّل أرقام في إكسل، والنص يفضل نص.</p>
+  </section>
+
+</main>
+
+<!-- ===== الإعدادات ===== -->
+<div id="settingsModal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>الإعدادات</h2>
+      <button class="icon-btn" id="btnCloseSettings" aria-label="إغلاق">✕</button>
+    </div>
+
+    <label class="field">
+      <span>مفتاح API</span>
+      <input id="inpKey" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false">
+      <small>
+        مجاني من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> —
+        «Create API key». المفتاح يتخزن في متصفحك فقط ومش بيتبعت لأي سيرفر غير Google.
+      </small>
+    </label>
+
+    <label class="field">
+      <span>المزوّد</span>
+      <select id="inpProvider">
+        <option value="gemini">Google Gemini (موصى به)</option>
+        <option value="openai">أي مزوّد متوافق مع OpenAI</option>
+      </select>
+    </label>
+
+    <label class="field" id="fModel">
+      <span>الموديل</span>
+      <input id="inpModel" type="text" spellcheck="false">
+    </label>
+
+    <label class="field" id="fBase" hidden>
+      <span>عنوان الـAPI (base URL)</span>
+      <input id="inpBase" type="text" placeholder="https://openrouter.ai/api/v1" spellcheck="false">
+      <small>لازم يدعم قراءة الصور (vision) ورد JSON.</small>
+    </label>
+
+    <div class="field">
+      <label class="check"><input type="checkbox" id="inpVerify"> مراجعة ثانية للجدول (أدق، أبطأ شوية)</label>
+      <label class="check"><input type="checkbox" id="inpAbsent"> علامات الغياب (حرف/شخبطة بدل الأرقام أو صف مظلّل) = «غ» في خانات الدرجات + «غياب» في الملاحظات</label>
+      <label class="check"><input type="checkbox" id="inpNum"> الأرقام كأرقام في إكسل (بدون علامة = نص)</label>
+    </div>
+
+    <label class="field">
+      <span>أقصى عرض للصورة المرسلة: <b id="lblSide">2000</b> بكسل</span>
+      <input id="inpSide" type="range" min="1200" max="3000" step="100">
+      <small>أعلى = أدق في الأرقام الصغيرة، وأغلى في الاستهلاك.</small>
+    </label>
+
+    <div class="row end">
+      <button class="btn ghost" id="btnClear">امسح المفتاح</button>
+      <button class="btn primary" id="btnSaveSettings">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*,application/pdf,.pdf" multiple hidden>
+<input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
