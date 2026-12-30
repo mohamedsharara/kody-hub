@@ -979,6 +979,34 @@ function shapeLine(table) {
 }
 
 
+
+/* ---------------- سقف العمود: قيمة أكبر من وزن العمود = مستحيلة ---------------- */
+function columnWeight(h) {
+  const t = String(h ?? '');
+  const w = headerWeight(t);
+  if (w !== null) return w;
+  if (/اختبار/.test(t)) return 30;
+  if (/مواظب/.test(t)) return 10;
+  if (/واجب/.test(t)) return 10;
+  if (/اسبوع/.test(t)) return 20;
+  if (/نهائي|مجموع/.test(t)) return 70;
+  return null;
+}
+function impossibleCells(table) {
+  const out = [];
+  table.columns.forEach((h, c) => {
+    const w = columnWeight(h);
+    if (w === null) return;
+    table.rows.forEach((r, i) => {
+      const v = String(r[c] ?? '').trim();
+      if (!v || v === 'غ' || !isNumericish(v)) return;
+      const n = num(v);
+      if (n < 0 || n > w || Math.round(n) !== n) out.push({ i, c, v: n, w });
+    });
+  });
+  return out;
+}
+
 /* ---------------- المجموع المحسوب: نحسبه بنفسنا ونحطّه، ونحتفظ بالمكتوب ---------------- */
 function applyComputedTotals(table) {
   const groups = periodGroups(table);
@@ -1180,6 +1208,16 @@ function runQuality(silentIfClean) {
   if (a.absent) lines.push(`<li><span class="ok">${a.absent} خانة غياب (غ)</span> — متسجّلة.</li>`);
 
   lines.push(`<li><span class="ok">${shapeLine(sh)}</span></li>`);
+
+  try {
+    const imp = impossibleCells(sh);
+    if (imp.length) {
+      problems++;
+      imp.forEach(x => state.flags.add(`${state.active}:${x.i}:${x.c}`));
+      lines.push(`<li><span class="bad">${imp.length} خانة فيها رقم أكبر من درجة العمود نفسه:</span> ` +
+        imp.slice(0, 6).map(x => `صف ${x.i + 1}: ${x.v} والحد ${x.w}`).join('، ') + ` — دي قراءة غلط بالتأكيد.</li>`);
+    }
+  } catch (e) { }
 
   if (sh.computedList && sh.computedList.length) {
     lines.push(`<li><span class="warn">${sh.computedList.length} خانة مجموع اتحسبت من خانات الفترة — متعلّمة بالأحمر.</span></li>`);
