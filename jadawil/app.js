@@ -574,6 +574,7 @@ async function start(fileList) {
       }
       table = enforceRows(table);
       table.computedList = applyComputedTotals(table);
+      table.computedCells = new Set((table.computedList || []).map(x => `${x.i}:${x.col}`));
       table.templateOk = tpl.ok;
       table.shifted = shifted.length;
       table.templateNote = tpl.ok ? '' : (tpl.reason === 'weight-columns'
@@ -896,6 +897,7 @@ function cellClass(sh, r, c, v) {
   const cls = [];
   if (isNumericish(v) && String(v).trim() !== '') cls.push('num');
   if (state.flags.has(`${state.active}:${r}:${c}`)) cls.push(String(v).trim() === '؟' ? 'flag-unk' : 'flag');
+  if (sh.computedCells && sh.computedCells.has(`${r}:${c}`)) cls.push('computed-cell');
   return cls.join(' ');
 }
 
@@ -985,13 +987,13 @@ function applyComputedTotals(table) {
       const sum = parts.reduce((a, v) => a + num(v), 0);
       const writtenRaw = String(row[g.total] ?? '').trim();
       if (!isNumericish(writtenRaw)) {
-        if (writtenRaw === '') { row[g.total] = String(sum); changed.push({ i, g: g.n, written: '(فاضي)', computed: sum, filled: true }); }
+        if (writtenRaw === '') { row[g.total] = String(sum); changed.push({ i, col: g.total, g: g.n, written: '(فاضي)', computed: sum, filled: true }); }
         return;
       }
       const written = num(writtenRaw);
       if (Math.abs(sum - written) <= 0.51) return;
       row[g.total] = String(sum);
-      changed.push({ i, g: g.n, written, computed: sum });
+      changed.push({ i, col: g.total, g: g.n, written, computed: sum });
     });
   });
   return changed;
@@ -1175,11 +1177,7 @@ function runQuality(silentIfClean) {
   lines.push(`<li><span class="ok">${shapeLine(sh)}</span></li>`);
 
   if (sh.computedList && sh.computedList.length) {
-    const list = sh.computedList;
-    lines.push(`<li><span class="warn">${list.length} مجموع اتحسب من خانات الفترة واتغيّر عن اللي مكتوب في الورقة:</span> ` +
-      list.slice(0, 10).map(x => `صف ${x.i + 1} (فترة ${x.g}): المكتوب ${x.written} → المحسوب ${x.computed}`).join('، ') +
-      `${list.length > 10 ? '…' : ''}</li>`);
-    list.forEach(x => { state.flags.add(`${state.active}:${x.i}:*`); });
+    lines.push(`<li><span class="warn">${sh.computedList.length} خانة مجموع اتحسبت من خانات الفترة — متعلّمة بالأحمر.</span></li>`);
   }
 
   try {

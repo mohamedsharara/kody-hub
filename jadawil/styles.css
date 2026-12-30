@@ -193,3 +193,11 @@ input[type=range]{width:100%; accent-color:var(--brand)}
 }
 .done-banner.ok{ background:#e7f6ee; color:#11663a; border:1px solid #b7e2c9; }
 .done-banner.bad{ background:#fef3f2; color:#b42318; border:1px solid #f3c3bd; }
+
+/* خلية مجموع اتحسبت من خانات الفترة — علامة حمراء */
+td.computed-cell{
+  background:#fef3f2 !important;
+  color:#b42318 !important;
+  font-weight:800;
+  box-shadow: inset 0 0 0 2px #f04438;
+}

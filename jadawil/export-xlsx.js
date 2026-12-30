@@ -160,8 +160,7 @@ function valueFor(rel, row) {
 /* يحوّل ورقة واحدة إلى صفوف + خلايا معادلات */
 export function buildSheetData(sh, { asNumbers = true } = {}) {
   const cols = (sh.columns || []).slice();
-  const review = Array.isArray(sh.reviewNotes) ? sh.reviewNotes : null;
-  if (review) cols.push('مراجعة');
+  const review = null; // من غير عمود إضافي
   const rawRows = sh.rows || [];
   const rels = sh.relations instanceof Map ? sh.relations : detectRelations(cols, rawRows);
 
