@@ -205,3 +205,5 @@ td.computed-cell{
 /* رأس على مستويين: اسم الفترة فوق أعمدتها */
 th.grp{ background:#0b5f57; color:#fff; font-weight:800; text-align:center; }
 th.grp-id{ background:#0f766e; color:#fff; font-weight:800; }
+
+.done-note{ background:#fff7ed; border:1px solid #fdba74; color:#7c2d12; border-radius:10px; padding:8px 12px; margin:0 0 10px; font-size:14px; }

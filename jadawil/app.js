@@ -14,6 +14,7 @@ const DEFAULTS = {
   provider: 'gemini',
   apiKey: '',
   model: 'gemini-3.5-flash-lite',
+  quality: (localStorage.getItem('jadawil.quality.v1') || 'fast'),
   baseUrl: '',
   verify: false,
   absent: true,
@@ -71,6 +72,7 @@ function openSettings() {
   $('#inpKey').value = S.apiKey;
   $('#inpProvider').value = S.provider;
   $('#inpModel').value = S.model;
+  if ($('#inpQuality')) $('#inpQuality').value = S.quality || 'fast';
   $('#inpBase').value = S.baseUrl;
   $('#inpVerify').checked = S.verify;
   $('#inpAbsent').checked = S.absent;
@@ -96,7 +98,9 @@ $('#inpSide').oninput = e => { $('#lblSide').textContent = e.target.value; };
 $('#btnSaveSettings').onclick = () => {
   S.provider = $('#inpProvider').value;
   S.apiKey = $('#inpKey').value.trim();
-  S.model = $('#inpModel').value.trim() || (S.provider === 'gemini' ? 'gemini-3.5-flash-lite' : '');
+  S.quality = $('#inpQuality').value === 'accurate' ? 'accurate' : 'fast';
+  localStorage.setItem('jadawil.quality.v1', S.quality);
+  S.model = $('#inpModel').value.trim() || (S.provider === 'gemini' ? (S.quality === 'accurate' ? 'gemini-3.8-flash' : 'gemini-3.5-flash-lite') : '');
   S.baseUrl = $('#inpBase').value.trim();
   S.verify = $('#inpVerify').checked;
   S.absent = $('#inpAbsent').checked;
@@ -375,19 +379,26 @@ async function withRetry(fn, tries = 3) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const FALLBACKS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
+const FAST_MODEL = 'gemini-3.5-flash-lite';
+const ACCURATE_MODEL = 'gemini-3.8-flash';
 let activeModel = null;
+let usedModel = '';
+let degradedFrom = '';
 
 async function callModel(img, prompt) {
   if (S.provider !== 'gemini') return withRetry(() => callOpenAICompat(img, prompt));
-  const first = activeModel || S.model;
-  const chain = [first, ...FALLBACKS.filter(m => m !== first)];
+  const preferred = S.quality === 'accurate' ? ACCURATE_MODEL : FAST_MODEL;
+  const first = activeModel || preferred;
+  // الأدق أولًا ثم السريع. السريع مايطلعش للأدق (أبطأ وأقل حدًا) إلا لو المستخدم اختاره.
+  const chain = S.quality === 'accurate' ? [first, FAST_MODEL] : [first];
+  if (!chain.includes(preferred)) chain.unshift(preferred);
   let lastErr = null;
   for (const m of chain) {
     try {
       const out = await withRetry(() => callGemini(img, prompt, m));
-      if (m !== first) setProgress($('#progTitle').textContent, `الموديل ${first} مشغول — شغّال على ${m}`);
+      if (m !== preferred) { degradedFrom = preferred; setProgress($('#progTitle').textContent, `الموديل ${preferred} مشغول — شغّال على ${m}`); }
       activeModel = m;
+      usedModel = m;
       return out;
     } catch (e) {
       lastErr = e;
@@ -645,6 +656,14 @@ async function start(fileList) {
     saveLast();
     const total = state.sheets.reduce((n, sh) => n + sh.rows.length, 0);
     notifyDone(true, `تمت القراءة — ${total} صف جاهز للمراجعة.`);
+    if (usedModel) {
+      const nm = usedModel === 'gemini-3.8-flash' ? 'الأدق (3.8)' : usedModel === 'gemini-3.5-flash-lite' ? 'السريع (3.5)' : usedModel;
+      const msg = degradedFrom
+        ? `الموديل المستخدم: ${nm} — لأن ${degradedFrom === 'gemini-3.8-flash' ? 'الأدق' : degradedFrom} كان مشغول. لو النتيجة مش دقيقة جرّب تاني بعد شوية.`
+        : `الموديل المستخدم: ${nm}.`;
+      const bar = $('#doneNote') || (() => { const d = document.createElement('div'); d.id = 'doneNote'; d.className = 'done-note'; $('#result').prepend(d); return d; })();
+      bar.textContent = msg;
+    }
   } catch (e) {
     if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) {
       S.__signal = null; state.ctrl = null; state.busy = false;
