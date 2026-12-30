@@ -504,22 +504,39 @@ function mergePage(table, note, totalPages, pageIdx) {
 
 function sameShape(a, b) {
   if (!a || !b || !a.length || !b.length) return false;
-  const setB = new Set(b.map(normHeader));
-  const hits = a.filter(h => setB.has(normHeader(h))).length;
+  const setB = new Set(b.map(headerKey));
+  const hits = a.filter(h => setB.has(headerKey(h))).length;
   return hits >= Math.max(2, Math.ceil(Math.min(a.length, b.length) * 0.6));
 }
 
 // إعادة ترتيب جدول جديد على أعمدة الجدول الموجود بالاسم (الموديل بيرجّع ترتيب مختلف أحيانًا)
+/* مفتاح موحّد لعناوين الأعمدة — عشان «الاسم» و«اسم الطالب» و«اسم» يتحسبوا نفس العمود */
+function headerKey(h) {
+  const n = normHeader(h);
+  if (!n) return '';
+  if (/^م$/.test(n) || /^#$/.test(n) || /^م\.$/.test(n)) return 'idx';
+  if (/جلوس/.test(n)) return 'seat';
+  if (/اسم|طالب/.test(n) && !/رقم/.test(n)) return 'name';
+  if (/فصل/.test(n)) return 'class';
+  if (/اختبار|شهر/.test(n)) return 'monthly';
+  if (/مواظب|حضور/.test(n)) return 'attend';
+  if (/واجب/.test(n)) return 'homework';
+  if (/اسبوع/.test(n)) return 'weekly';
+  if (/نهائي|مجموع/.test(n)) return 'final';
+  if (/ملاحظ/.test(n)) return 'notes';
+  return n;
+}
+
 function alignTo(target, table) {
-  const map = new Map(table.columns.map((h, i) => [normHeader(h), i]));
+  const map = new Map(table.columns.map((h, i) => [headerKey(h), i]));
   const rows = table.rows.map(r => target.columns.map((h) => {
-    const i = map.get(normHeader(h));
+    const i = map.get(headerKey(h));
     return i === undefined ? '' : (r[i] ?? '');
   }));
   // أي عمود جديد مش موجود نضيفه في الآخر
   const extra = table.columns
     .map((h, i) => ({ h, i }))
-    .filter(({ h }) => !target.columns.some(t => normHeader(t) === normHeader(h)));
+    .filter(({ h }) => !target.columns.some(t => headerKey(t) === headerKey(h)));
   for (const { h, i } of extra) {
     target.columns.push(h);
     target.rows.forEach(r => r.push(''));
@@ -861,7 +878,32 @@ $('#btnSort').onclick = () => {
 };
 
 /* ---------------- إكسل ---------------- */
+/* ---------------- فحص عمود الأسماء قبل التحميل ---------------- */
+function nameColumnIndex(sh) {
+  return sh.columns.findIndex(h => headerKey(h) === 'name');
+}
+function emptyNamesSheets() {
+  const bad = [];
+  state.sheets.forEach((sh, i) => {
+    if (!sh.rows.length) return;
+    const c = nameColumnIndex(sh);
+    if (c < 0) { bad.push({ i, name: sh.name || `ورقة ${i + 1}`, missing: true }); return; }
+    const filled = sh.rows.filter(r => String(r[c] ?? '').trim() !== '').length;
+    if (filled === 0) bad.push({ i, name: sh.name || `ورقة ${i + 1}`, missing: false });
+  });
+  return bad;
+}
+
 $('#btnXlsx').onclick = () => {
+  const bad = emptyNamesSheets();
+  if (bad.length) {
+    const list = bad.map(b => `«${b.name}»`).join('، ');
+    showError(`مش هينفع نحمّل الملف: عمود الأسماء فاضي في ${list}.\n` +
+      `ده معناه إن القراءة ما قرأتش الأسماء من الصورة (الصفوف موجودة لكن الأسماء مش مقروءة).\n` +
+      `الحل: صوّر الورقة أوضح (الصف الأول والأسماء لازم يكونوا واضحين)، أو ارفع الصورة تاني، أو اكتب الأسماء في الجدول قبل التحميل.`);
+    $('#errorBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   state.sheets.forEach(sh => { delete sh.relations; });
   const wb = makeWorkbook(XLSX, state.sheets);
   const totalRows = state.sheets.reduce((n, s) => n + s.rows.length, 0);
