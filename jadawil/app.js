@@ -488,6 +488,7 @@ function reorderCanonical(sh) {
 
 function mergePage(table, note, totalPages, pageIdx) {
   addClassColumn(table, classFromNote(note));
+  if (!table.dir) table.dir = detectDir(table);
   const label = note && note.trim() ? note.trim().slice(0, 28) : `صفحة ${pageIdx + 1}`;
   const last = state.sheets[state.sheets.length - 1];
   if (last && sameShape(last.columns, table.columns)) {
@@ -594,10 +595,34 @@ function renderTabs() {
   });
 }
 
+/* اتجاه الجدول من لغة المحتوى نفسه */
+function detectDir(sh) {
+  let ar = 0, la = 0;
+  const cells = [...(sh.columns || [])];
+  (sh.rows || []).slice(0, 80).forEach(r => (r || []).forEach(c => cells.push(c)));
+  for (const v of cells) {
+    const t = String(v ?? '');
+    for (const ch of t) {
+      if (/[\u0600-\u06FF]/.test(ch)) ar++;
+      else if (/[A-Za-z]/.test(ch)) la++;
+    }
+  }
+  if (!ar && !la) return 'rtl';
+  return ar >= la ? 'rtl' : 'ltr';
+}
+function sheetDir(sh) {
+  if (!sh.dir) sh.dir = detectDir(sh);
+  return sh.dir;
+}
+
 function renderGrid() {
   const sh = currentSheet();
   const t = $('#grid');
   if (!sh) { t.innerHTML = ''; return; }
+  t.dir = sheetDir(sh);
+  t.classList.toggle('dir-ltr', sheetDir(sh) === 'ltr');
+  const dirBtn = $('#btnDir');
+  if (dirBtn) dirBtn.textContent = sheetDir(sh) === 'rtl' ? 'الاتجاه: عربي ←' : 'الاتجاه: English →';
   const head = sh.columns.map((c, i) =>
     `<th class="col-head" contenteditable="true" data-h="${i}" dir="auto">${esc(c)}</th>`).join('');
   const body = sh.rows.map((r, ri) => {
@@ -686,6 +711,12 @@ $('#btnNew').onclick = () => {
   showProgress(false);
   refreshKeyHint();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+$('#btnDir').onclick = () => {
+  const sh = currentSheet(); if (!sh) return;
+  sh.dir = sheetDir(sh) === 'rtl' ? 'ltr' : 'rtl';
+  renderGrid();
+  saveLast();
 };
 $('#btnRetry').onclick = () => {
   $('#errorBox').hidden = true;

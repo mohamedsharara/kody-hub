@@ -201,7 +201,6 @@ export function describeRelations(header, rels) {
 /* يبني workbook كامل من أوراق التطبيق */
 export function makeWorkbook(XLSX, sheets, usedNames = new Set()) {
   const wb = XLSX.utils.book_new();
-  wb.Workbook = { Views: [{ RTL: true }] };
 
   sheets.forEach((sh, idx) => {
     const data = buildSheetData(sh);
@@ -217,6 +216,9 @@ export function makeWorkbook(XLSX, sheets, usedNames = new Set()) {
       if (f.z) cell.z = f.z;
       ws[addr] = cell;
     });
+
+    const dir = (sh.dir === 'ltr' || sh.dir === 'rtl') ? sh.dir : 'rtl';
+    ws['!views'] = [{ RTL: dir === 'rtl' }];
 
     ws['!cols'] = data.header.map((h, c) => {
       const lens = [String(h).length * 1.3, ...data.rows.slice(0, 200).map(r => String(r[c] ?? '').length)];
