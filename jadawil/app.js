@@ -442,6 +442,7 @@ async function start(fileList) {
         table = normalizeTable(raw);
         tpl = templateFrom(table);
       }
+      table = enforceRows(table);
       table.templateOk = tpl.ok;
       table.templateNote = tpl.ok ? '' : (tpl.reason === 'weight-columns'
         ? 'الموديل قسّم الخانات وزاد أعمدة أوزان — الأرقام محتاجة مراجعة'
@@ -779,6 +780,25 @@ $('#btnRetry').onclick = () => {
 };
 
 
+
+/* قصّ الصفوف على آخر صف فيه اسم — ممنوع نضيف صفوف فاضية */
+function enforceRows(table) {
+  const nameCol = table.columns.findIndex(h => headerKey(h) === 'name');
+  if (nameCol < 0) return table;
+  let last = -1;
+  table.rows.forEach((r, i) => { if (String(r[nameCol] ?? '').trim() !== '') last = i; });
+  if (last >= 0 && last < table.rows.length - 1) table.rows = table.rows.slice(0, last + 1);
+  return table;
+}
+function shapeLine(table) {
+  const tpl = templateFrom(table);
+  const nameCol = table.columns.findIndex(h => headerKey(h) === 'name');
+  const students = nameCol < 0 ? table.rows.length : table.rows.filter(r => String(r[nameCol] ?? '').trim() !== '').length;
+  const periods = tpl.reps || 0;
+  const per = tpl.period.length || 0;
+  return `قرأنا ${students} طالب و${periods} فترة${per ? ' × ' + per + ' عمود' : ''}.`;
+}
+
 /* ---------------- فحص حسابي مستقل عن الموديل: مجموع كل فترة = خاناتها ---------------- */
 function periodGroups(t) {
   const tpl = templateFrom(t);
@@ -950,6 +970,8 @@ function runQuality(silentIfClean) {
     lines.push(`<li><span class="warn">${a.empty} خانة فاضية</span> — لو المفروض كل الخانات مليانة، راجعها.</li>`);
   }
   if (a.absent) lines.push(`<li><span class="ok">${a.absent} خانة غياب (غ)</span> — متسجّلة.</li>`);
+
+  lines.push(`<li><span class="ok">${shapeLine(sh)}</span></li>`);
 
   try {
     const rev = reviewTable(sh);
