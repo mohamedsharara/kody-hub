@@ -266,7 +266,8 @@ const SCHEMA = {
 function userPrompt(pageIdx, total) {
   return `هذه صفحة ${pageIdx} من ${total} من كشف درجات.
 استخرج جدول البيانات كاملًا وأعِد JSON بالمخطط: columns (عناوين الأعمدة بالترتيب من اليمين إلى اليسار) و rows (كل صف مصفوفة نصوص بنفس طول columns) و page_note (أي عنوان أو ملاحظة مكتوبة أعلى/أسفل الجدول مثل الفصل أو رقم الكشف، وإلا فسلسلة فارغة).
-لا تُرجع أي شيء خارج JSON.`;
+لا تُرجع أي شيء خارج JSON.
+مهم: صف عناوين الأعمدة مش صف بيانات. الأرقام اللي تحت العناوين (أوزان الدرجات زي ٥ أو ١٠ أو ٢٥) مش درجات طالب — متحطهاش في صف. أول صف في rows لازم يكون أول طالب، وأول خانة فيه (بعد م/رقم الجلوس) اسم، مش رقم.`;
 }
 
 async function callGemini(imgDataUrl, prompt, modelOverride) {
@@ -437,6 +438,57 @@ function constrainedPrompt(base, tpl) {
 }
 
 /* ---------------- تنقية الناتج ---------------- */
+
+/* ---------------- صف العناوين والأوزان: مايتحولش لصف طالب ---------------- */
+function isNumericCell(v) {
+  const t = String(v ?? '').trim();
+  return t !== '' && /^[0-9]+([.,][0-9]+)?$/.test(t);
+}
+
+/* وزن العمود: رقم في عنوان العمود، زي «درجة الحصة ٥» أو «٢٥» */
+function headerWeight(h) {
+  const t = String(h ?? '');
+  const m = t.match(/([0-9]{1,3})\s*$/);
+  if (m) return Number(m[1]);
+  if (/^[0-9]{1,3}$/.test(t.trim())) return Number(t.trim());
+  return null;
+}
+
+/* هل الصف ده صف أوزان (أرقام تحت العناوين) مش صف طالب؟ */
+function looksLikeWeightRow(table, row) {
+  const nameCol = table.columns.findIndex(h => headerKey(h) === 'name');
+  if (nameCol >= 0) {
+    const nameCell = String(row[nameCol] ?? '').trim();
+    if (nameCell && !isNumericCell(nameCell)) return false; // فيه اسم → صف طالب
+  }
+  let weightsMatched = 0, numericCells = 0, filled = 0;
+  table.columns.forEach((h, i) => {
+    const v = String(row[i] ?? '').trim();
+    if (!v) return;
+    filled++;
+    if (!isNumericCell(v)) return;
+    numericCells++;
+    const w = headerWeight(h);
+    if (w !== null && Number(v) === w) weightsMatched++;
+  });
+  if (!filled) return false;
+  if (weightsMatched >= Math.max(2, Math.ceil(filled * 0.5))) return true;   // أرقام = أوزان العناوين
+  if (numericCells === filled && nameCol >= 0 && !String(row[nameCol] ?? '').trim()) return true; // صف أرقام بدون اسم
+  return false;
+}
+
+/* هل الجدول مزحوم؟ لازم كل صف بيانات يبدأ باسم */
+function shiftedRows(table) {
+  const nameCol = table.columns.findIndex(h => headerKey(h) === 'name');
+  if (nameCol < 0) return [];
+  const bad = [];
+  table.rows.forEach((r, i) => {
+    const v = String(r[nameCol] ?? '').trim();
+    if (!v || isNumericCell(v)) bad.push(i);
+  });
+  return bad;
+}
+
 function normalizeTable(raw) {
   let cols = Array.isArray(raw.columns) ? raw.columns.map(c => String(c ?? '').trim()) : [];
   let rows = Array.isArray(raw.rows) ? raw.rows.map(r => (Array.isArray(r) ? r.map(c => (c == null ? '' : String(c))) : [])) : [];
@@ -452,6 +504,15 @@ function normalizeTable(raw) {
   rows = rows.map(r => { const x = r.slice(0, width); while (x.length < width) x.push(''); return x; });
   // حذف صفوف فارغة تمامًا
   rows = rows.filter(r => r.some(c => String(c).trim() !== ''));
+  // شيل أي صف عناوين/أوزان من أول الجدول قبل ما يتحسب صف طالب
+  const probe = { columns: cols, rows };
+  let guard = 0;
+  while (rows.length && guard++ < 4) {
+    const first = rows[0];
+    const sameAsHeader = first.filter((c, i) => normHeader(c) === normHeader(cols[i])).length >= Math.max(2, Math.ceil(cols.length * 0.6));
+    if (sameAsHeader || looksLikeWeightRow(probe, first)) rows.shift();
+    else break;
+  }
   // أرقام لاتينية
   rows = rows.map(r => r.map(c => toLatinDigits(c)));
   return { columns: cols, rows };
@@ -496,14 +557,20 @@ async function start(fileList) {
       let table = normalizeTable(raw);
       // لو تقسيم الأعمدة مش مطابق للقالب، نعيد القراءة بتعليمات صريحة (مرتين كحد أقصى)
       let tpl = templateFrom(table);
-      for (let t = 0; t < 2 && !tpl.ok; t++) {
+      let shifted = shiftedRows(table);
+      for (let t = 0; t < 2 && (!tpl.ok || shifted.length); t++) {
         setProgress(`إعادة قراءة الصفحة ${i + 1} من ${pages.length}`, 'تثبيت عدد الأعمدة');
-        raw = await callModel(pages[i].dataUrl, constrainedPrompt(basePrompt, tpl));
+        const extra = shifted.length
+          ? `\nلاحظ: في القراءة السابقة أول صف كان أرقام مش أسماء (زحزحة). صف الأوزان اللي تحت العناوين مايتحسبش صف بيانات، وأول صف لازم يكون اسم طالب.`
+          : '';
+        raw = await callModel(pages[i].dataUrl, constrainedPrompt(basePrompt, tpl) + extra);
         table = normalizeTable(raw);
         tpl = templateFrom(table);
+        shifted = shiftedRows(table);
       }
       table = enforceRows(table);
       table.templateOk = tpl.ok;
+      table.shifted = shifted.length;
       table.templateNote = tpl.ok ? '' : (tpl.reason === 'weight-columns'
         ? 'الموديل قسّم الخانات وزاد أعمدة أوزان — الأرقام محتاجة مراجعة'
         : 'عدد الأعمدة مش مطابق لقالب الكشف — الأرقام محتاجة مراجعة');
@@ -1087,6 +1154,10 @@ function runQuality(silentIfClean) {
     }
   } catch (e) { /* تجاهل */ }
 
+  if (sh.shifted) {
+    problems++;
+    lines.push(`<li><span class="bad">${sh.shifted} صف مش بيبدأ باسم طالب</span> — الأغلب إن صف عناوين/أوزان اتحسب صف بيانات، والجدول مزحوم. راجع الأسماء قبل التحميل.</li>`);
+  }
   if (sh.templateOk === false) {
     problems++;
     lines.push(`<li><span class="bad">${sh.templateNote || 'عدد الأعمدة مش مطابق للقالب'}.</span> راجع الأرقام قبل التحميل.</li>`);
