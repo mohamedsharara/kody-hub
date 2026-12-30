@@ -907,7 +907,12 @@ function renderGrid() {
     return `<tr><th>${ri + 1}</th>${cells}<td class="delcell" contenteditable="false"><button class="rowdel" data-del="${ri}" title="حذف الصف">✕</button></td></tr>`;
   }).join('');
   if (groups.length) {
-    t.innerHTML = `<thead>${groupRow}<tr><th>#</th>${head}<th></th></tr></thead><tbody>${body}</tbody>`;
+    // الصف التاني: الأعمدة اللي جوه الفترات بس (أعمدة الهوية معمول لها rowspan فوق)
+    const inG = new Set();
+    groups.forEach(g => { for (let i = g.from; i <= g.to; i++) inG.add(i); });
+    const head2 = sh.columns.map((c, i) => inG.has(i)
+      ? `<th class="col-head" contenteditable="true" data-h="${i}" dir="auto">${esc(c)}</th>` : '').join('');
+    t.innerHTML = `<thead>${groupRow}<tr><th>#</th>${head2}<th></th></tr></thead><tbody>${body}</tbody>`;
   } else {
     t.innerHTML = `<thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body}</tbody>`;
   }
