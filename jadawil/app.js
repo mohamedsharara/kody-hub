@@ -573,6 +573,7 @@ async function start(fileList) {
         shifted = shiftedRows(table);
       }
       table = enforceRows(table);
+      table.computedList = applyComputedTotals(table);
       table.templateOk = tpl.ok;
       table.shifted = shifted.length;
       table.templateNote = tpl.ok ? '' : (tpl.reason === 'weight-columns'
@@ -970,6 +971,32 @@ function shapeLine(table) {
   return `قرأنا ${students} طالب و${periods} فترة${per ? ' × ' + per + ' عمود' : ''}.`;
 }
 
+
+/* ---------------- المجموع المحسوب: نحسبه بنفسنا ونحطّه، ونحتفظ بالمكتوب ---------------- */
+function applyComputedTotals(table) {
+  const groups = periodGroups(table);
+  const changed = [];
+  if (!groups.length) return changed;
+  table.rows.forEach((row, i) => {
+    groups.forEach(g => {
+      const parts = g.comps.map(c => row[c]);
+      const allNumeric = parts.every(v => isNumericish(v));
+      if (!allNumeric) return;                 // خانة غير مقروءة/غياب → منلمسش المجموع
+      const sum = parts.reduce((a, v) => a + num(v), 0);
+      const writtenRaw = String(row[g.total] ?? '').trim();
+      if (!isNumericish(writtenRaw)) {
+        if (writtenRaw === '') { row[g.total] = String(sum); changed.push({ i, g: g.n, written: '(فاضي)', computed: sum, filled: true }); }
+        return;
+      }
+      const written = num(writtenRaw);
+      if (Math.abs(sum - written) <= 0.51) return;
+      row[g.total] = String(sum);
+      changed.push({ i, g: g.n, written, computed: sum });
+    });
+  });
+  return changed;
+}
+
 /* ---------------- فحص حسابي مستقل عن الموديل: مجموع كل فترة = خاناتها ---------------- */
 function periodGroups(t) {
   const tpl = templateFrom(t);
@@ -1147,6 +1174,14 @@ function runQuality(silentIfClean) {
 
   lines.push(`<li><span class="ok">${shapeLine(sh)}</span></li>`);
 
+  if (sh.computedList && sh.computedList.length) {
+    const list = sh.computedList;
+    lines.push(`<li><span class="warn">${list.length} مجموع اتحسب من خانات الفترة واتغيّر عن اللي مكتوب في الورقة:</span> ` +
+      list.slice(0, 10).map(x => `صف ${x.i + 1} (فترة ${x.g}): المكتوب ${x.written} → المحسوب ${x.computed}`).join('، ') +
+      `${list.length > 10 ? '…' : ''}</li>`);
+    list.forEach(x => { state.flags.add(`${state.active}:${x.i}:*`); });
+  }
+
   try {
     const rev = reviewTable(sh);
     if (rev.flaggedRows) {
@@ -1269,7 +1304,12 @@ $('#btnXlsx').onclick = () => {
     delete sh.relations;
     try {
       const rev = reviewTable(sh);
-      sh.reviewNotes = rev.rows.map(r => r.bad ? ('راجع: ' + r.notes.join('؛ ')) : '');
+      sh.reviewNotes = rev.rows.map((r, i) => {
+        const parts = [];
+        if (r.bad) parts.push('راجع: ' + r.notes.join('؛ '));
+        (sh.computedList || []).filter(x => x.i === i).forEach(x => parts.push(`فترة ${x.g}: المكتوب ${x.written} والمحسوب ${x.computed}`));
+        return parts.join(' | ');
+      });
     } catch (e) { sh.reviewNotes = null; }
   });
   const wb = makeWorkbook(XLSX, state.sheets);
