@@ -31,6 +31,7 @@ const state = {
   busy: false,
   lastFiles: null,
   flags: new Set(),  // "sheetIdx:r:c" خانات مشكوك فيها
+  ctrl: null,        // AbortController للقراءة الحالية
 };
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -233,7 +234,7 @@ async function callGemini(imgDataUrl, prompt, modelOverride) {
   const reqHeaders = useOwnKey
     ? { 'Content-Type': 'application/json', 'x-goog-api-key': S.apiKey }
     : { 'Content-Type': 'application/json' };
-  const res = await fetch(target, { method: 'POST', headers: reqHeaders, body: reqBody });
+  const res = await fetch(target, { method: 'POST', headers: reqHeaders, body: reqBody, signal: S.__signal || undefined });
   if (!res.ok) throw new ApiError(await readApiError(res), res.status);
   const data = await res.json();
   const cand = data.candidates?.[0];
@@ -410,6 +411,8 @@ async function start(fileList) {
   }
   const files = [...fileList];
   state.lastFiles = files;
+  state.ctrl = new AbortController();
+  S.__signal = state.ctrl.signal;
   setBusy(true);
   $('#errorBox').hidden = true;
   $('#result').hidden = true;
@@ -476,10 +479,15 @@ async function start(fileList) {
     runQuality(true);
     saveLast();
   } catch (e) {
+    if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) {
+      S.__signal = null; state.ctrl = null; state.busy = false;
+      return;
+    }
     showProgress(false);
     showError(e?.message || String(e));
     $('#start').hidden = false;
   } finally {
+    S.__signal = null; state.ctrl = null;
     setBusy(false);
   }
 }
@@ -626,8 +634,40 @@ function showError(msg) {
 }
 function setBusy(b) {
   state.busy = b;
-  $$('.btn').forEach(x => { if (x.id !== 'btnErrSettings') x.disabled = b && !x.classList.contains('ghost'); });
+  $$('.btn').forEach(x => {
+    if (x.id === 'btnErrSettings' || x.id === 'btnStop') return;
+    x.disabled = b && !x.classList.contains('ghost');
+  });
+  const stop = $('#btnStop');
+  if (stop) stop.hidden = !b;
+  const prog = $('#progress');
+  if (prog) prog.hidden = !b && prog.dataset.keep !== '1';
 }
+
+/* إلغاء القراءة الجارية والرجوع لحالة الرفع بدون رسالة خطأ */
+function cancelRead() {
+  if (state.ctrl) { try { state.ctrl.abort(); } catch (e) { } }
+  state.ctrl = null;
+  state.busy = false;
+  state.sheets = [];
+  state.flags.clear();
+  showProgress(false);
+  $('#result').hidden = true;
+  $('#start').hidden = false;
+  $('#quality').hidden = true;
+  $('#errorBox').hidden = true;
+  $('#tabs').innerHTML = '';
+  $('#grid').innerHTML = '';
+  const fi = $('#fileInput'); if (fi) fi.value = '';
+  setBusy(false);
+}
+$('#btnStop').onclick = cancelRead;
+
+$('#btnRetryRead').onclick = () => {
+  if (state.busy) return;
+  if (state.lastFiles && state.lastFiles.length) start(state.lastFiles);
+  else alert('مفيش ملف محفوظ. اختار ملف الأول.');
+};
 
 /* ---------------- العرض ---------------- */
 function currentSheet() { return state.sheets[state.active]; }

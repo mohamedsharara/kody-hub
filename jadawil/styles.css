@@ -179,3 +179,10 @@ input[type=range]{width:100%; accent-color:var(--brand)}
   font-weight: 800;
 }
 .btn.newfile:hover{ background: #e6f4f2; }
+
+/* زر الإيقاف أثناء القراءة */
+.btn.danger{
+  background:#fff; color:#b42318; border:1.5px solid #f0b4ae; font-weight:800;
+}
+.btn.danger:hover{ background:#fef3f2; }
+#progress .btn.danger{ margin-top:10px; }
