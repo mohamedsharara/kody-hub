@@ -912,19 +912,22 @@ function renderGrid() {
     `<th class="col-head" contenteditable="true" data-h="${i}" dir="auto">${esc(c)}</th>`).join('');
   const groups = headerGroups(sh);
   let groupRow = '';
+  let head2 = head;
   if (groups.length) {
-    const idCount = sh.columns.length - groups.reduce((n, g) => n + (g.to - g.from + 1), 0);
-    const cells = [];
-    let cursor = 0;
-    // الأعمدة الأولى (م/الاسم/رقم الجلوس) تمتد على الصفين
-    const firstGroupFrom = groups[0].from;
-    if (firstGroupFrom > 0) cells.push(`<th rowspan="2" class="grp-id" dir="auto">—</th>`.repeat(0));
+    // الصف العلوي: # + أعمدة الهوية (rowspan) + اسم كل فترة فوق أعمدتها + خانة الحذف
+    const inG = new Set();
+    groups.forEach(g => { for (let i = g.from; i <= g.to; i++) inG.add(i); });
+    const top = [`<th rowspan="2">#</th>`];
     sh.columns.forEach((h, i) => {
+      if (!inG.has(i)) { top.push(`<th class="grp-id" rowspan="2" contenteditable="true" data-h="${i}" dir="auto">${esc(h)}</th>`); return; }
       const g = groups.find(x => i >= x.from && i <= x.to);
-      if (g && g.from === i) cells.push(`<th class="grp" colspan="${g.to - g.from + 1}">${esc(g.name)}</th>`);
-      else if (!g) cells.push(`<th class="grp-id" rowspan="2">${esc(h)}</th>`);
+      if (g && g.from === i) top.push(`<th class="grp" colspan="${g.to - g.from + 1}">${esc(g.name)}</th>`);
     });
-    groupRow = `<tr class="grp-row">${cells.join('')}</tr>`;
+    top.push(`<th rowspan="2"></th>`);
+    groupRow = `<tr class="grp-row">${top.join('')}</tr>`;
+    // الصف التاني: عناوين الأعمدة اللي جوه الفترات بس
+    head2 = sh.columns.map((c, i) => inG.has(i)
+      ? `<th class="col-head" contenteditable="true" data-h="${i}" dir="auto">${esc(c)}</th>` : '').join('');
   }
   const body = sh.rows.map((r, ri) => {
     const cells = r.map((c, ci) => {
@@ -939,14 +942,21 @@ function renderGrid() {
     return `<tr><th>${ri + 1}</th>${cells}<td class="delcell" contenteditable="false"><button class="rowdel" data-del="${ri}" title="حذف الصف">✕</button></td></tr>`;
   }).join('');
   if (groups.length) {
-    // الصف التاني: الأعمدة اللي جوه الفترات بس (أعمدة الهوية معمول لها rowspan فوق)
-    const inG = new Set();
-    groups.forEach(g => { for (let i = g.from; i <= g.to; i++) inG.add(i); });
-    const head2 = sh.columns.map((c, i) => inG.has(i)
-      ? `<th class="col-head" contenteditable="true" data-h="${i}" dir="auto">${esc(c)}</th>` : '').join('');
-    t.innerHTML = `<thead>${groupRow}<tr><th>#</th>${head2}<th></th></tr></thead><tbody>${body}</tbody>`;
+    t.innerHTML = `<thead>${groupRow}<tr>${head2}</tr></thead><tbody>${body}</tbody>`;
   } else {
     t.innerHTML = `<thead><tr><th>#</th>${head}<th></th></tr></thead><tbody>${body}</tbody>`;
+  }
+  // تحقق: عرض العناوين لازم يساوي عرض كل صف — وإلا مانعرضش جدول مزحوم
+  const spanOf = tr => [...tr.children].reduce((n, c) => n + (c.colSpan || 1), 0);
+  const headRows = [...t.querySelectorAll('thead tr')];
+  const expected = sh.columns.length + 2;
+  // الصف الأول من العناوين لازم يغطي كل الأعمدة (بما فيها rowspan/colspan)
+  const widths = new Set([spanOf(headRows[0])]);
+  const bad = [...widths].filter(w => w !== expected);
+  const bodyBad = [...t.querySelectorAll('tbody tr')].find(tr => spanOf(tr) !== expected);
+  if (bad.length || bodyBad) {
+    t.innerHTML = `<thead><tr><th>#</th>${head}<th></th></tr></thead><tbody><tr><td colspan="${expected}" class="align-warn">تعذّر عرض الجدول: عدد خلايا العناوين (${[...widths].join('/')}) لا يساوي عدد خلايا الصفوف (${expected}). لم نعرض جدولًا مُزاحًا.</td></tr></tbody>`;
+    return;
   }
 
   // تعديل الخانات
