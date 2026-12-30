@@ -340,6 +340,45 @@ async function callModel(img, prompt) {
   throw lastErr || new ApiError('كل الموديلات مشغولة دلوقتي. حاول بعد دقيقة.', 503);
 }
 
+
+/* ---------------- قالب الأعمدة: نمنع الموديل من تقطيع الخانات ---------------- */
+const ID_KEYS = new Set(['idx', 'name', 'class']);
+
+function templateFrom(t) {
+  const ids = [];
+  const rest = [];
+  t.columns.forEach((h, i) => {
+    const k = headerKey(h);
+    if (ID_KEYS.has(k) && ids.length < 3) ids.push({ h, i });
+    else rest.push({ h, i });
+  });
+  if (rest.length < 4) return { ok: true, ids, period: [], reps: 0 };
+  const keys = rest.map(r => headerKey(r.h));
+  let period = 0;
+  for (let p = 2; p <= Math.floor(keys.length / 2); p++) {
+    let good = true;
+    for (let i = p; i < keys.length; i++) if (keys[i] !== keys[i % p]) { good = false; break; }
+    if (good) { period = p; break; }
+  }
+  if (!period || keys.length % period !== 0) return { ok: false, ids, period: [], reps: 0, reason: 'no-cycle' };
+  const names = rest.slice(0, period).map(r => r.h);
+  const numericOnly = names.some(n => /^[0-9٠-٩]+$/.test(String(n).trim()));
+  const dupWithin = new Set(names.map(n => headerKey(n))).size !== names.length;
+  return {
+    ok: !numericOnly && !dupWithin && period >= 3,
+    ids, period: names, reps: keys.length / period,
+    reason: numericOnly ? 'weight-columns' : dupWithin ? 'duplicate-names' : ''
+  };
+}
+
+function constrainedPrompt(base, tpl) {
+  const idNames = tpl.ids.map(x => x.h).join('، ');
+  const per = tpl.period.join('، ');
+  return base + `\n\nمهم جدًا: الأعمدة لازم تكون بالضبط كالتالي: ${idNames}، ثم ${tpl.reps} فترة مكرّرة، كل فترة ${tpl.period.length} أعمدة بنفس الترتيب: ${per}.` +
+    `\nممنوع تقطيع الخانة: الرقم ١٠ أو ٢٥ يُكتب في خانة واحدة كما هو، وممنوع إضافة عمود للدرجة العظمى أو للأوزان.` +
+    `\nكل صف لازم يكون بنفس عدد الأعمدة بالظبط.`;
+}
+
 /* ---------------- تنقية الناتج ---------------- */
 function normalizeTable(raw) {
   let cols = Array.isArray(raw.columns) ? raw.columns.map(c => String(c ?? '').trim()) : [];
@@ -392,8 +431,21 @@ async function start(fileList) {
     for (let i = 0; i < pages.length; i++) {
       setProgress(`قراءة الصفحة ${i + 1} من ${pages.length}`, `دقة ${S.maxSide}px · ${S.model}`);
       setSteps(buildSteps(i, pages.length, 'read'));
-      const raw = await callModel(pages[i].dataUrl, userPrompt(i + 1, pages.length));
+      const basePrompt = userPrompt(i + 1, pages.length);
+      let raw = await callModel(pages[i].dataUrl, basePrompt);
       let table = normalizeTable(raw);
+      // لو تقسيم الأعمدة مش مطابق للقالب، نعيد القراءة بتعليمات صريحة (مرتين كحد أقصى)
+      let tpl = templateFrom(table);
+      for (let t = 0; t < 2 && !tpl.ok; t++) {
+        setProgress(`إعادة قراءة الصفحة ${i + 1} من ${pages.length}`, 'تثبيت عدد الأعمدة');
+        raw = await callModel(pages[i].dataUrl, constrainedPrompt(basePrompt, tpl));
+        table = normalizeTable(raw);
+        tpl = templateFrom(table);
+      }
+      table.templateOk = tpl.ok;
+      table.templateNote = tpl.ok ? '' : (tpl.reason === 'weight-columns'
+        ? 'الموديل قسّم الخانات وزاد أعمدة أوزان — الأرقام محتاجة مراجعة'
+        : 'عدد الأعمدة مش مطابق لقالب الكشف — الأرقام محتاجة مراجعة');
       let note = raw.page_note || '';
 
       if (S.verify && table.rows.length > 3) {
@@ -726,6 +778,56 @@ $('#btnRetry').onclick = () => {
   if (state.lastFiles) start(state.lastFiles);
 };
 
+
+/* ---------------- فحص حسابي مستقل عن الموديل: مجموع كل فترة = خاناتها ---------------- */
+function periodGroups(t) {
+  const tpl = templateFrom(t);
+  if (!tpl.reps || !tpl.period.length) return [];
+  const idSet = new Set(tpl.ids.map(x => x.i));
+  const restIdx = [];
+  t.columns.forEach((h, i) => { if (!idSet.has(i)) restIdx.push(i); });
+  const p = tpl.period.length;
+  const groups = [];
+  for (let g = 0; g < tpl.reps; g++) {
+    const idx = restIdx.slice(g * p, (g + 1) * p);
+    if (idx.length < p) break;
+    const totalPos = idx.findIndex(i => headerKey(t.columns[i]) === 'final');
+    const tIdx = totalPos >= 0 ? idx[totalPos] : idx[p - 1];
+    groups.push({ n: g + 1, comps: idx.filter(i => i !== tIdx), total: tIdx });
+  }
+  return groups;
+}
+
+function checkRow(t, row) {
+  const groups = periodGroups(t);
+  const notes = [];
+  let checked = 0, bad = 0;
+  for (const g of groups) {
+    const vals = g.comps.map(i => (isNumericish(row[i]) ? num(row[i]) : null));
+    const tot = isNumericish(row[g.total]) ? num(row[g.total]) : null;
+    if (tot === null || vals.some(v => v === null)) continue;
+    checked++;
+    const sum = vals.reduce((a, b) => a + b, 0);
+    if (Math.abs(sum - tot) > 0.51) {
+      bad++;
+      notes.push(`الفترة ${g.n}: مجموع الخانات ${sum} والمكتوب ${tot}`);
+    }
+  }
+  return { checked, bad, notes };
+}
+
+function reviewTable(t) {
+  const rows = [];
+  let checkedCells = 0, flaggedRows = 0;
+  (t.rows || []).forEach((r, i) => {
+    const res = checkRow(t, r);
+    checkedCells += res.checked;
+    if (res.bad) flaggedRows++;
+    rows.push(res);
+  });
+  return { rows, checkedCells, flaggedRows };
+}
+
 /* ---------------- فحص الجودة ---------------- */
 function findSeatCol(sh) {
   let i = sh.columns.findIndex(h => /جلوس|رقم\s*الطالب|كود/.test(String(h)));
@@ -849,6 +951,25 @@ function runQuality(silentIfClean) {
   }
   if (a.absent) lines.push(`<li><span class="ok">${a.absent} خانة غياب (غ)</span> — متسجّلة.</li>`);
 
+  try {
+    const rev = reviewTable(sh);
+    if (rev.flaggedRows) {
+      problems++;
+      const first = rev.rows.map((r, i) => ({ r, i })).filter(x => x.r.bad).slice(0, 8);
+      lines.push(`<li><span class="warn">${rev.flaggedRows} صف مجموعهم مش مطابق لمجموع خاناتهم:</span> ` +
+        first.map(x => `صف ${x.i + 1}: ${x.r.notes.join('، ')}`).join(' | ') +
+        `${rev.flaggedRows > 8 ? '…' : ''}</li>`);
+      rev.rows.forEach((r, i) => { if (r.bad) state.flags.add(`${state.active}:${i}:*`); });
+    } else if (rev.checkedCells) {
+      lines.push(`<li><span class="ok">فحص حسابي: ${rev.checkedCells} فترة اتأكد مجموعها من خاناتها.</span></li>`);
+    }
+  } catch (e) { /* تجاهل */ }
+
+  if (sh.templateOk === false) {
+    problems++;
+    lines.push(`<li><span class="bad">${sh.templateNote || 'عدد الأعمدة مش مطابق للقالب'}.</span> راجع الأرقام قبل التحميل.</li>`);
+  }
+
   // كشف أعمدة المعادلات من البيانات نفسها
   try {
     const rels = detectRelations(sh.columns, sh.rows);
@@ -944,7 +1065,13 @@ $('#btnXlsx').onclick = () => {
     $('#errorBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
-  state.sheets.forEach(sh => { delete sh.relations; });
+  state.sheets.forEach(sh => {
+    delete sh.relations;
+    try {
+      const rev = reviewTable(sh);
+      sh.reviewNotes = rev.rows.map(r => r.bad ? ('راجع: ' + r.notes.join('؛ ')) : '');
+    } catch (e) { sh.reviewNotes = null; }
+  });
   const wb = makeWorkbook(XLSX, state.sheets);
   const totalRows = state.sheets.reduce((n, s) => n + s.rows.length, 0);
   XLSX.writeFile(wb, `جدول-${todayStamp()}-${totalRows}صف.xlsx`, { compression: true });

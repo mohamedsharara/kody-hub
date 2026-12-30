@@ -160,13 +160,16 @@ function valueFor(rel, row) {
 /* يحوّل ورقة واحدة إلى صفوف + خلايا معادلات */
 export function buildSheetData(sh, { asNumbers = true } = {}) {
   const cols = (sh.columns || []).slice();
+  const review = Array.isArray(sh.reviewNotes) ? sh.reviewNotes : null;
+  if (review) cols.push('مراجعة');
   const rawRows = sh.rows || [];
   const rels = sh.relations instanceof Map ? sh.relations : detectRelations(cols, rawRows);
 
-  const rows = rawRows.map(r => {
+  const rows = rawRows.map((r, ri) => {
     const out = [];
     for (let c = 0; c < cols.length; c++) {
       const v = String(r[c] ?? '');
+      if (review && c === cols.length - 1) { out.push(review[ri] || ''); continue; }
       out.push(asNumbers && v.trim() !== '' && isNum(v) ? num(v) : v);
     }
     return out;
