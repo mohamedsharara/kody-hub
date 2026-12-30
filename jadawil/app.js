@@ -550,6 +550,16 @@ function normalizeTable(raw) {
       rows = rows.map(r => keepIdx.map(i => r[i]));
     }
   }
+  // ترتيب أعمدة الهوية: م قبل الاسم (زي الورقة)
+  {
+    const iIdx = cols.findIndex(h => headerKey(h) === 'idx');
+    const iName = cols.findIndex(h => headerKey(h) === 'name');
+    if (iIdx > -1 && iName > -1 && iIdx > iName) {
+      const swap = (arr, a, b) => { const t = arr[a]; arr[a] = arr[b]; arr[b] = t; };
+      swap(cols, iIdx, iName);
+      rows.forEach(r => swap(r, iIdx, iName));
+    }
+  }
   // أرقام لاتينية
   rows = rows.map(r => r.map(c => toLatinDigits(c)));
   // تصحيح اتجاه الرقم: قيمة أكبر من سقف عمودها = غالبًا مقروءة بالعكس (53 ← 35)
