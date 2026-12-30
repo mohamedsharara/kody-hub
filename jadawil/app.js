@@ -480,6 +480,9 @@ function canonRank(h) {
 function reorderCanonical(sh) {
   const order = sh.columns.map((h, i) => ({ h, i, r: canonRank(h) }));
   if (order.some(o => o.r === 99)) return; // أعمدة مش معروفة → منسيبها زي ما هي
+  // لو فيه أكتر من عمود بنفس النوع (زي 4 فترات لكل نوع) الترتيب بيلخبط الأعمدة → منلمسهاش
+  const ranks = order.map(o => o.r);
+  if (new Set(ranks).size !== ranks.length) return;
   const sorted = [...order].sort((a, b) => a.r - b.r);
   if (sorted.every((o, k) => o.i === k)) return;
   sh.columns = sorted.map(o => o.h);
