@@ -978,13 +978,16 @@ function periodGroups(t) {
   const restIdx = [];
   t.columns.forEach((h, i) => { if (!idSet.has(i)) restIdx.push(i); });
   const p = tpl.period.length;
+  const NON_VALUE = new Set(['notes', 'class', 'name', 'idx', 'seat']);
   const groups = [];
   for (let g = 0; g < tpl.reps; g++) {
     const idx = restIdx.slice(g * p, (g + 1) * p);
     if (idx.length < p) break;
     const totalPos = idx.findIndex(i => headerKey(t.columns[i]) === 'final');
     const tIdx = totalPos >= 0 ? idx[totalPos] : idx[p - 1];
-    groups.push({ n: g + 1, comps: idx.filter(i => i !== tIdx), total: tIdx });
+    // المكوّنات: كل الأعمدة الرقمية في الفترة ما عدا المجموع، وبلا أعمدة نصية زي الملاحظات
+    const comps = idx.filter(i => i !== tIdx && !NON_VALUE.has(headerKey(t.columns[i])));
+    if (comps.length) groups.push({ n: g + 1, comps, total: tIdx });
   }
   return groups;
 }
