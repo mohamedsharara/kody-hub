@@ -673,10 +673,16 @@ $('#btnAddCol').onclick = () => {
   renderGrid();
 };
 $('#btnNew').onclick = () => {
-  state.sheets = []; state.flags.clear();
+  if (state.busy) return;
+  if (state.sheets.length && !confirm('هيتم مسح الجدول الحالي والبدء من جديد. متأكد؟')) return;
+  state.sheets = []; state.flags.clear(); state.lastFiles = null; state.active = 0;
   $('#result').hidden = true;
   $('#start').hidden = false;
   $('#quality').hidden = true;
+  $('#errorBox').hidden = true;
+  $('#tabs').innerHTML = '';
+  $('#grid').innerHTML = '';
+  const fi = $('#fileInput'); if (fi) fi.value = '';
   showProgress(false);
   refreshKeyHint();
   window.scrollTo({ top: 0, behavior: 'smooth' });

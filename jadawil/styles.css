@@ -170,3 +170,12 @@ input[type=range]{width:100%; accent-color:var(--brand)}
   background:#b45309; color:#fff; font-size:12.5px; line-height:1.6;
   padding:8px 12px; text-align:center;
 }
+
+/* زر البدء بملف جديد — واضح ومميّز عن التحميل */
+.btn.newfile{
+  border: 1.5px solid #0f766e;
+  color: #0f766e;
+  background: #ffffff;
+  font-weight: 800;
+}
+.btn.newfile:hover{ background: #e6f4f2; }
