@@ -1148,6 +1148,7 @@ function columnWeight(h) {
   if (/اختبار/.test(t)) return 30;
   if (/مواظب/.test(t)) return 10;
   if (/واجب/.test(t)) return 10;
+  if (/كراسة|نشاط/.test(t)) return 10;
   if (/اسبوع/.test(t)) return 20;
   if (/نهائي|مجموع/.test(t)) return 70;
   return null;
