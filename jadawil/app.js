@@ -9,6 +9,7 @@ import { makeWorkbook, detectRelations, describeRelations } from './export-xlsx.
 
 /* ---------------- إعدادات ---------------- */
 const LS = 'jadawil.settings.v1';
+const PROXY_URL = 'https://jadawil-proxy.sharara-el-elm.workers.dev';
 const DEFAULTS = {
   provider: 'gemini',
   apiKey: '',
@@ -111,8 +112,7 @@ $('#btnClear').onclick = () => {
   refreshKeyHint();
 };
 function refreshKeyHint() {
-  const missing = !S.apiKey && S.provider === 'gemini';
-  $('#keyHint').hidden = !missing;
+  $('#keyHint').hidden = true;
 }
 modal.addEventListener('click', e => { if (e.target === modal) closeSettings(); });
 
@@ -226,11 +226,14 @@ async function callGemini(imgDataUrl, prompt, modelOverride) {
       maxOutputTokens: 32768,
     },
   };
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.apiKey },
-    body: JSON.stringify(body),
-  });
+  // المفتاح على السيرفر (بروكسي) — لو المستخدم حط مفتاحه الشخصي بنبعت لجوجل مباشرة
+  const useOwnKey = !!S.apiKey;
+  const target = useOwnKey ? url : PROXY_URL;
+  const reqBody = useOwnKey ? JSON.stringify(body) : JSON.stringify({ model, payload: body });
+  const reqHeaders = useOwnKey
+    ? { 'Content-Type': 'application/json', 'x-goog-api-key': S.apiKey }
+    : { 'Content-Type': 'application/json' };
+  const res = await fetch(target, { method: 'POST', headers: reqHeaders, body: reqBody });
   if (!res.ok) throw new ApiError(await readApiError(res), res.status);
   const data = await res.json();
   const cand = data.candidates?.[0];
@@ -279,11 +282,13 @@ async function readApiError(res) {
   let detail = '';
   try {
     const j = await res.json();
-    detail = j?.error?.message || JSON.stringify(j).slice(0, 300);
+    detail = j?.message || j?.error?.message || JSON.stringify(j).slice(0, 300);
   } catch { try { detail = (await res.text()).slice(0, 300); } catch { } }
   if (res.status === 400 && /API key not valid/i.test(detail)) return 'المفتاح غلط أو مش مفعّل. راجع المفتاح في الإعدادات.';
   if (res.status === 401 || res.status === 403) return `المفتاح مرفوض (${res.status}). راجع المفتاح والصلاحيات.\n${detail}`;
-  if (res.status === 429) return 'تجاوزت حد الاستخدام المجاني مؤقتًا. استنى دقيقة وحاول تاني.';
+  if (res.status === 429) return detail && /[\u0600-\u06FF]/.test(detail)
+    ? detail
+    : 'الخدمة مشغولة أو وصلنا لحد الاستخدام دلوقتي. استنى شوية وجرّب تاني.';
   if (res.status >= 500) return 'خدمة الموديل مش متاحة دلوقتي. حاول تاني بعد شوية.';
   return `خطأ من الـAPI (${res.status}): ${detail}`;
 }
@@ -359,7 +364,6 @@ function normalizeTable(raw) {
 /* ---------------- التدفّق الرئيسي ---------------- */
 async function start(fileList) {
   if (state.busy) return;
-  if (!S.apiKey) { openSettings(); return; }
   if (navigator.onLine === false) {
     showError('مفيش اتصال بالنت. قراءة صورة جديدة محتاجة نت لأن الموديل على سيرفرات جوجل.\nتقدر تفتح الجداول المحفوظة على جهازك، تعدّلها، وتحمّلها إكسل من غير نت.');
     $('#start').hidden = false;
@@ -917,9 +921,4 @@ if ('serviceWorker' in navigator) {
 /* ---------------- بدء ---------------- */
 setNet(navigator.onLine !== false);
 refreshKeyHint();
-if (!restoreLast() && !S.apiKey) {
-  setTimeout(() => { if (!S.apiKey) openSettings(); }, 600);
-}
-if (!S.apiKey) {
-  setTimeout(() => { if (!S.apiKey) openSettings(); }, 600);
-}
+if (!restoreLast()) { /* الجدول الأخير بيتسترجع لو موجود */ }
