@@ -541,7 +541,20 @@ function normalizeTable(raw) {
   }
   // أرقام لاتينية
   rows = rows.map(r => r.map(c => toLatinDigits(c)));
-  return { columns: cols, rows };
+  // تصحيح اتجاه الرقم: قيمة أكبر من سقف عمودها = غالبًا مقروءة بالعكس (53 ← 35)
+  const digitFixes = [];
+  rows = rows.map((r, ri) => r.map((v, ci) => {
+    const w = columnWeight(cols[ci]);
+    if (w === null) return v;
+    const t = String(v ?? '').trim();
+    if (!t || !/^[0-9]+$/.test(t)) return v;
+    const n = Number(t);
+    if (n <= w) return v;
+    const rev = Number(t.split('').reverse().join(''));
+    if (rev <= w && rev >= 0) { digitFixes.push({ i: ri, c: ci, from: n, to: rev }); return String(rev); }
+    return v;
+  }));
+  return { columns: cols, rows, digitFixes };
 }
 
 /* ---------------- التدفّق الرئيسي ---------------- */
@@ -1333,6 +1346,7 @@ function runQuality(silentIfClean) {
   if (a.dup.length) counts.push(`مكرّرة ${a.dup.length}`);
   if (a.sumBad.length) counts.push(`مجموع غير مطابق ${a.sumBad.length}`);
   if (a.unknown) counts.push(`غير مقروء ${a.unknown}`);
+  if (sh.digitFixes && sh.digitFixes.length) counts.push(`مصحّح ${sh.digitFixes.length}`);
   if (a.empty) counts.push(`فاضي ${a.empty}`);
 
   const head = problems
