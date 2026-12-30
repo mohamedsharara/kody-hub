@@ -974,6 +974,11 @@ function renderGrid() {
     td.addEventListener('input', () => {
       const r = +td.dataset.r, c = +td.dataset.c;
       sh.rows[r][c] = td.textContent;
+      if (state.flags.has(`${state.active}:${r}:${c}`) && String(td.textContent).trim() !== '') {
+        state.flags.delete(`${state.active}:${r}:${c}`);
+        td.classList.remove('flag', 'flag-unk');
+        updateReviewBar();
+      }
       saveLast();
     });
     td.addEventListener('keydown', e => {
@@ -990,6 +995,8 @@ function renderGrid() {
     th.addEventListener('input', () => { sh.columns[+th.dataset.h] = th.textContent; saveLast(); });
     th.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); th.blur(); } });
   });
+  updateReviewBar();
+
   t.querySelectorAll('.rowdel').forEach(b => {
     b.onclick = () => {
       const i = +b.dataset.del;
@@ -1005,6 +1012,40 @@ function cellClass(sh, r, c, v) {
   if (state.flags.has(`${state.active}:${r}:${c}`)) cls.push(String(v).trim() === '؟' ? 'flag-unk' : 'flag');
   if (sh.computedCells && sh.computedCells.has(`${r}:${c}`)) cls.push('computed-cell');
   return cls.join(' ');
+}
+
+/* ---------------- شريط مراجعة الخانات المشكوك فيها ---------------- */
+let reviewPos = 0;
+function flaggedCells() {
+  const pre = `${state.active}:`;
+  return [...state.flags]
+    .filter(k => k.startsWith(pre) && !k.endsWith(':*'))
+    .map(k => { const [, r, c] = k.split(':'); return { r: +r, c: +c }; })
+    .filter(x => Number.isInteger(x.r) && Number.isInteger(x.c))
+    .sort((a, b) => a.r - b.r || a.c - b.c);
+}
+function updateReviewBar() {
+  const host = $('#reviewBar');
+  if (!host) return;
+  const list = flaggedCells();
+  const sh = currentSheet();
+  if (!sh || !list.length) { host.hidden = true; host.innerHTML = ''; return; }
+  host.hidden = false;
+  reviewPos = Math.min(reviewPos, list.length - 1);
+  const cur = list[reviewPos] || list[0];
+  host.innerHTML = `<span class="rb-text">${list.length} خانة محتاجة مراجعة — عندك الآن صف ${cur.r + 1}، عمود «${esc(sh.columns[cur.c] || '')}»</span>
+    <button class="btn ghost" id="rbPrev" type="button">السابق</button>
+    <button class="btn" id="rbNext" type="button">التالي</button>`;
+  $('#rbNext').onclick = () => { reviewPos = (reviewPos + 1) % list.length; updateReviewBar(); jumpToFlag(list[reviewPos]); };
+  $('#rbPrev').onclick = () => { reviewPos = (reviewPos - 1 + list.length) % list.length; updateReviewBar(); jumpToFlag(list[reviewPos]); };
+  jumpToFlag(cur, true);
+}
+function jumpToFlag(cell, scrollOnly) {
+  if (!cell) return;
+  const td = $(`td[data-r="${cell.r}"][data-c="${cell.c}"]`, $('#grid'));
+  if (!td) return;
+  td.scrollIntoView({ block: 'center', inline: 'center' });
+  if (!scrollOnly) { td.focus(); placeCaretEnd(td); }
 }
 
 function moveFocus(td, dr, dc) {

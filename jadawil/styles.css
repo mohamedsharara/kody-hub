@@ -209,3 +209,7 @@ th.grp-id{ background:#0f766e; color:#fff; font-weight:800; }
 .done-note{ background:#fff7ed; border:1px solid #fdba74; color:#7c2d12; border-radius:10px; padding:8px 12px; margin:0 0 10px; font-size:14px; }
 
 .align-warn{ background:#fee2e2; color:#7f1d1d; font-weight:700; padding:12px; text-align:center; }
+
+.review-bar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#fff7ed; border:1px solid #fdba74; border-radius:12px; padding:10px 14px; margin:10px 0; }
+.review-bar .rb-text{ flex:1; color:#7c2d12; font-weight:700; font-size:14px; }
+.review-bar .btn{ padding:6px 14px; }
