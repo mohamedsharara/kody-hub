@@ -1588,7 +1588,7 @@ function warnEmptyNames(bad) {
   box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function exportNow(force) {
+async function exportNow(force) {
   const bad = emptyNamesSheets();
   if (bad.length && !force) { warnEmptyNames(bad); return; }
   state.sheets.forEach(sh => {
@@ -1615,39 +1615,60 @@ function exportNow(force) {
     return;
   }
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  try { downloadBlob(blob, filename); } catch (e) { /* لو التحميل اتخنق، اللوحة اللي تحت بتدي طريق تاني */ }
-  showDownloadPanel(blob, filename);
+  // بنرفع الملف على السيرفر وناخد لينك مباشر — لأن تليجرام بيمنع تنزيل الملفات من blob.
+  const serverUrl = await uploadForLink(blob, filename);
+  try { downloadBlob(blob, filename, serverUrl); } catch (e) { /* لو التحميل اتخنق، اللوحة اللي تحت بتدي طريق تاني */ }
+  showDownloadPanel(blob, filename, serverUrl);
+}
+
+/* رفع الملف للبروكسي وأخد لينك تحميل مباشر. لو فشل، بنرجع '' ونكمل بالـblob. */
+async function uploadForLink(blob, filename) {
+  try {
+    const res = await fetch(PROXY_URL + '/api/file?name=' + encodeURIComponent(filename), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+      body: blob,
+    });
+    if (!res.ok) return '';
+    const j = await res.json();
+    if (j && j.path) return PROXY_URL + j.path;
+  } catch (e) { }
+  return '';
 }
 
 /* تنزيل ملف: بنعمل لينك مؤقت ونضغطه. مش بنلغي اللينك فورًا عشان بعض المتصفحات بتلغي التحميل لو اللينك اتشال بسرعة. */
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
+function downloadBlob(blob, filename, serverUrl) {
+  const url = serverUrl || URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
   a.rel = 'noopener';
+  if (serverUrl) a.target = '_blank';
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { try { document.body.removeChild(a); } catch (e) { } }, 1500);
-  setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { } }, 180000);
+  if (!serverUrl) setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { } }, 180000);
   return url;
 }
 
 /* لوحة «الملف جاهز»: لينك مباشر + مشاركة، لأن التحميل التلقائي بيتخنق جوه تليجرام/فيسبوك وعلى الآيفون */
 let dlUrl = '';
-function showDownloadPanel(blob, filename) {
+function showDownloadPanel(blob, filename, serverUrl) {
   const box = $('#dlPanel');
   if (!box) return;
   box.className = 'dl-panel';
   if (dlUrl) { try { URL.revokeObjectURL(dlUrl); } catch (e) { } }
-  dlUrl = URL.createObjectURL(blob);
+  dlUrl = serverUrl || URL.createObjectURL(blob);
   const file = new File([blob], filename, { type: blob.type });
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share);
+  const note = serverUrl
+    ? 'اضغط «تنزيل الملف» — لو انت جوه تليجرام هيظهرلك سؤال «تحميل الملف؟». اللينك شغال لمدة ساعة.'
+    : 'لو التحميل مابدأش لوحده، اضغط «تنزيل الملف» تحت. ولو التطبيق مفتوح جوه تليجرام أو فيسبوك، افتحه في كروم أو سفاري الأول ونزّل من هناك.';
   box.innerHTML = `<strong>الملف جاهز — ${esc(filename)}</strong>
-    <p>لو التحميل مابدأش لوحده، اضغط «تنزيل الملف» تحت. ولو التطبيق مفتوح جوه تليجرام أو فيسبوك، افتحه في كروم أو سفاري الأول ونزّل من هناك.</p>
+    <p>${esc(note)}</p>
     <div class="row">
-      <a class="btn primary" id="dlOpen" href="${dlUrl}" download="${esc(filename)}" rel="noopener">تنزيل الملف</a>
+      <a class="btn primary" id="dlOpen" href="${dlUrl}" ${serverUrl ? 'target="_blank" rel="noopener"' : 'download="' + esc(filename) + '"'}>تنزيل الملف</a>
       ${canShare ? '<button class="btn" type="button" id="dlShare">مشاركة الملف</button>' : ''}
     </div>`;
   const shareBtn = $('#dlShare');
