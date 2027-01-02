@@ -1654,6 +1654,34 @@ function downloadBlob(blob, filename, serverUrl) {
 
 /* لوحة «الملف جاهز»: لينك مباشر + مشاركة، لأن التحميل التلقائي بيتخنق جوه تليجرام/فيسبوك وعلى الآيفون */
 let dlUrl = '';
+
+/* نسخ اللينك: بنجرّب الحافظة الحديثة، ولو المتصفح رفضها (زي جوه تليجرام) بنستخدم الطريقة القديمة */
+function copyText(text, btn) {
+  const done = ok => {
+    if (!btn) return;
+    const old = btn.textContent;
+    btn.textContent = ok ? 'اتنسخ ✔' : 'انسخه بنفسك من اللينك تحت';
+    setTimeout(() => { btn.textContent = old; }, 2500);
+  };
+  const legacy = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      done(!!ok);
+    } catch (e) { done(false); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => done(true)).catch(legacy);
+  } else legacy();
+}
+
 function showDownloadPanel(blob, filename, serverUrl) {
   const box = $('#dlPanel');
   if (!box) return;
@@ -1665,12 +1693,18 @@ function showDownloadPanel(blob, filename, serverUrl) {
   const note = serverUrl
     ? 'اضغط «تنزيل الملف» — لو انت جوه تليجرام هيظهرلك سؤال «تحميل الملف؟». اللينك شغال لمدة ساعة.'
     : 'لو التحميل مابدأش لوحده، اضغط «تنزيل الملف» تحت. ولو التطبيق مفتوح جوه تليجرام أو فيسبوك، افتحه في كروم أو سفاري الأول ونزّل من هناك.';
+  const waHref = 'https://wa.me/?text=' + encodeURIComponent(serverUrl || '');
   box.innerHTML = `<strong>الملف جاهز — ${esc(filename)}</strong>
     <p>${esc(note)}</p>
     <div class="row">
       <a class="btn primary" id="dlOpen" href="${dlUrl}" ${serverUrl ? 'target="_blank" rel="noopener"' : 'download="' + esc(filename) + '"'}>تنزيل الملف</a>
       ${canShare ? '<button class="btn" type="button" id="dlShare">مشاركة الملف</button>' : ''}
-    </div>`;
+      ${serverUrl ? `<a class="btn" id="dlWa" href="${waHref}" target="_blank" rel="noopener">ابعته على واتساب</a>` : ''}
+      ${serverUrl ? '<button class="btn" type="button" id="dlCopy">انسخ اللينك</button>' : ''}
+    </div>
+    ${serverUrl ? `<p class="dl-url" id="dlUrlText" dir="ltr">${esc(serverUrl)}</p>` : ''}`;
+  const copyBtn = $('#dlCopy');
+  if (copyBtn) copyBtn.onclick = () => copyText(serverUrl, copyBtn);
   const shareBtn = $('#dlShare');
   if (shareBtn) {
     shareBtn.onclick = async () => {
