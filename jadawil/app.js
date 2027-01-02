@@ -1567,16 +1567,28 @@ function emptyNamesSheets() {
   return bad;
 }
 
-$('#btnXlsx').onclick = () => {
+$('#btnXlsx').onclick = () => exportNow(false);
+
+/* عمود الأسماء فاضي؟ بنقول للمستخدم ونسیبه ینزّل برضه لو عايز */
+function warnEmptyNames(bad) {
+  const box = $('#dlPanel');
+  const list = bad.map(b => `«${b.name}»`).join('، ');
+  if (!box) return;
+  box.hidden = false;
+  box.className = 'dl-panel warn';
+  box.innerHTML = `<strong>عمود الأسماء فاضي في ${esc(list)}</strong>
+    <p>يعني القراءة ما قرأتش الأسماء من الصورة (الصفوف موجودة لكن الأسماء مش مقروءة). الأفضل تصوّر الورقة أوضح وتقراها تاني، أو تكتب الأسماء في الجدول.</p>
+    <div class="row">
+      <button class="btn" type="button" id="dlForce">نزّل الملف على أي حال</button>
+    </div>`;
+  const b = $('#dlForce');
+  if (b) b.onclick = () => exportNow(true);
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function exportNow(force) {
   const bad = emptyNamesSheets();
-  if (bad.length) {
-    const list = bad.map(b => `«${b.name}»`).join('، ');
-    showError(`مش هينفع نحمّل الملف: عمود الأسماء فاضي في ${list}.\n` +
-      `ده معناه إن القراءة ما قرأتش الأسماء من الصورة (الصفوف موجودة لكن الأسماء مش مقروءة).\n` +
-      `الحل: صوّر الورقة أوضح (الصف الأول والأسماء لازم يكونوا واضحين)، أو ارفع الصورة تاني، أو اكتب الأسماء في الجدول قبل التحميل.`);
-    $('#errorBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return;
-  }
+  if (bad.length && !force) { warnEmptyNames(bad); return; }
   state.sheets.forEach(sh => {
     delete sh.relations;
     sh.headerGroups = headerGroups(sh);
@@ -1590,10 +1602,61 @@ $('#btnXlsx').onclick = () => {
       });
     } catch (e) { sh.reviewNotes = null; }
   });
-  const wb = makeWorkbook(XLSX, state.sheets);
   const totalRows = state.sheets.reduce((n, s) => n + s.rows.length, 0);
-  XLSX.writeFile(wb, `جدول-${todayStamp()}-${totalRows}صف.xlsx`, { compression: true });
-};
+  const filename = `جدول-${todayStamp()}-${totalRows}صف.xlsx`;
+  let buf;
+  try {
+    const wb = makeWorkbook(XLSX, state.sheets);
+    buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+  } catch (e) {
+    showError('مقدرناش نجهّز ملف الإكسل: ' + (e?.message || e) + '\nجرّب تدوس تاني، ولو المشكلة فضلت ابعتلنا الصورة اللي بتعملها.');
+    return;
+  }
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  try { downloadBlob(blob, filename); } catch (e) { /* لو التحميل اتخنق، اللوحة اللي تحت بتدي طريق تاني */ }
+  showDownloadPanel(blob, filename);
+}
+
+/* تنزيل ملف: بنعمل لينك مؤقت ونضغطه. مش بنلغي اللينك فورًا عشان بعض المتصفحات بتلغي التحميل لو اللينك اتشال بسرعة. */
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { try { document.body.removeChild(a); } catch (e) { } }, 1500);
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { } }, 180000);
+  return url;
+}
+
+/* لوحة «الملف جاهز»: لينك مباشر + مشاركة، لأن التحميل التلقائي بيتخنق جوه تليجرام/فيسبوك وعلى الآيفون */
+let dlUrl = '';
+function showDownloadPanel(blob, filename) {
+  const box = $('#dlPanel');
+  if (!box) return;
+  box.className = 'dl-panel';
+  if (dlUrl) { try { URL.revokeObjectURL(dlUrl); } catch (e) { } }
+  dlUrl = URL.createObjectURL(blob);
+  const open = $('#dlOpen');
+  open.href = dlUrl;
+  open.setAttribute('download', filename);
+  open.textContent = `تنزيل ${filename}`;
+  const shareBtn = $('#dlShare');
+  const file = new File([blob], filename, { type: blob.type });
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share);
+  shareBtn.hidden = !canShare;
+  if (canShare) {
+    shareBtn.onclick = async () => {
+      try { await navigator.share({ files: [file], title: filename }); }
+      catch (e) { if (e && e.name !== 'AbortError') open.click(); }
+    };
+  }
+  box.hidden = false;
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
 
 /* ---------------- أوفلاين + PWA + حفظ آخر جدول ---------------- */
 const STORE = 'jadawil.last.v1';

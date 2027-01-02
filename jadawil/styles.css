@@ -232,3 +232,12 @@ th.grp-id{ background:#0f766e; color:#fff; font-weight:800; }
 .q-del{flex:0 0 auto; width:32px; height:32px; border-radius:9px; border:1px solid var(--line); background:#fff; color:var(--bad); font-size:14px; cursor:pointer}
 .q-del:active{transform:translateY(1px)}
 .btn.wide{width:100%; margin-bottom:6px}
+
+/* ===== لوحة تنزيل الملف ===== */
+.dl-panel{background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:12px; margin:10px 0}
+.dl-panel.warn{background:#fffbeb; border-color:#fde68a}
+.dl-panel strong{display:block; font-size:14px; margin-bottom:4px; color:#065f46}
+.dl-panel.warn strong{color:#92400e}
+.dl-panel p{font-size:13px; color:#374151; line-height:1.6; margin-bottom:8px}
+.dl-panel .row{justify-content:flex-start}
+.dl-panel .btn{font-size:13px; padding:9px 12px; text-decoration:none; display:inline-block}
