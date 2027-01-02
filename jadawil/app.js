@@ -196,6 +196,8 @@ function addToQueue(list) {
     queue.push({ id: ++queueSeq, file: f, url: (f.type && f.type.indexOf('image/') === 0) ? URL.createObjectURL(f) : '' });
   }
   renderQueue();
+  // لو كان في جدول قديم معروض، نظهّر شاشة البداية عشان القايمة والزرار يبانوا
+  if (files.length && $('#start') && $('#start').hidden) $('#start').hidden = false;
   return files.length;
 }
 function removeFromQueue(id) {
@@ -1640,18 +1642,19 @@ function showDownloadPanel(blob, filename) {
   box.className = 'dl-panel';
   if (dlUrl) { try { URL.revokeObjectURL(dlUrl); } catch (e) { } }
   dlUrl = URL.createObjectURL(blob);
-  const open = $('#dlOpen');
-  open.href = dlUrl;
-  open.setAttribute('download', filename);
-  open.textContent = `تنزيل ${filename}`;
-  const shareBtn = $('#dlShare');
   const file = new File([blob], filename, { type: blob.type });
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share);
-  shareBtn.hidden = !canShare;
-  if (canShare) {
+  box.innerHTML = `<strong>الملف جاهز — ${esc(filename)}</strong>
+    <p>لو التحميل مابدأش لوحده، اضغط «تنزيل الملف» تحت. ولو التطبيق مفتوح جوه تليجرام أو فيسبوك، افتحه في كروم أو سفاري الأول ونزّل من هناك.</p>
+    <div class="row">
+      <a class="btn primary" id="dlOpen" href="${dlUrl}" download="${esc(filename)}" rel="noopener">تنزيل الملف</a>
+      ${canShare ? '<button class="btn" type="button" id="dlShare">مشاركة الملف</button>' : ''}
+    </div>`;
+  const shareBtn = $('#dlShare');
+  if (shareBtn) {
     shareBtn.onclick = async () => {
       try { await navigator.share({ files: [file], title: filename }); }
-      catch (e) { if (e && e.name !== 'AbortError') open.click(); }
+      catch (e) { if (e && e.name !== 'AbortError') { const o = $('#dlOpen'); if (o) o.click(); } }
     };
   }
   box.hidden = false;
