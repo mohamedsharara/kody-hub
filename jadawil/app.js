@@ -1691,7 +1691,7 @@ function showDownloadPanel(blob, filename, serverUrl) {
   const file = new File([blob], filename, { type: blob.type });
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share);
   const note = serverUrl
-    ? 'اضغط «تنزيل الملف» — لو انت جوه تليجرام هيظهرلك سؤال «تحميل الملف؟». اللينك شغال لمدة ساعة.'
+    ? 'اضغط «تنزيل الملف» — لو انت جوه تليجرام هيظهرلك سؤال «تحميل الملف؟». اللينك شغال لمدة ٥ ساعات.'
     : 'لو التحميل مابدأش لوحده، اضغط «تنزيل الملف» تحت. ولو التطبيق مفتوح جوه تليجرام أو فيسبوك، افتحه في كروم أو سفاري الأول ونزّل من هناك.';
   const waHref = 'https://wa.me/?text=' + encodeURIComponent(serverUrl || '');
   box.innerHTML = `<strong>الملف جاهز — ${esc(filename)}</strong>
