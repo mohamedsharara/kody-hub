@@ -81,10 +81,16 @@
 
   <!-- ===== خطأ ===== -->
   <section id="errorBox" class="card error" hidden>
-    <strong>حصلت مشكلة</strong>
+    <strong id="errorTitle">حصلت مشكلة</strong>
     <p id="errorText"></p>
+    <p id="errorHint" class="hint" hidden></p>
+    <details id="errorDetailWrap" hidden>
+      <summary>تفاصيل تقنية (للمساعدة)</summary>
+      <p id="errorDetail" class="err-detail" dir="ltr"></p>
+    </details>
     <div class="row">
       <button class="btn" id="btnRetry">حاول تاني</button>
+      <button class="btn ghost" id="btnCopyErr">انسخ التفاصيل</button>
       <button class="btn ghost" id="btnErrSettings">الإعدادات</button>
     </div>
   </section>

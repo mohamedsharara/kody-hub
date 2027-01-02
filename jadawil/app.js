@@ -749,9 +749,12 @@ async function start(fileList) {
       return;
     }
     showProgress(false);
-    showError(e?.message || String(e));
-    $('#start').hidden = false;
-    notifyDone(false, 'القراءة وقفت — افتح التطبيق تشوف المشكلة.');
+    const info = explainError(e);
+    if (info) {
+      showError(info);
+      $('#start').hidden = false;
+      notifyDone(false, 'القراءة وقفت: ' + info.title);
+    }
   } finally {
     S.__signal = null; state.ctrl = null;
     setBusy(false);
@@ -894,9 +897,76 @@ function setProgress(title, sub) {
 function setSteps(steps) {
   $('#progSteps').innerHTML = steps.map(s => `<li class="${s.s}">${esc(s.t)}</li>`).join('');
 }
-function showError(msg) {
-  $('#errorText').textContent = msg;
-  $('#errorBox').hidden = false;
+/* رسالة الخطأ: عنوان + شرح + اقتراح + تفاصيل تقنية للمساعدة */
+function showError(msg, opts) {
+  const o = (msg && typeof msg === 'object') ? msg : Object.assign({ title: 'حصلت مشكلة', body: String(msg || '') }, opts || {});
+  const title = $('#errorTitle'), body = $('#errorText'), hint = $('#errorHint');
+  const dwrap = $('#errorDetailWrap'), detail = $('#errorDetail');
+  if (title) title.textContent = o.title || 'حصلت مشكلة';
+  if (body) body.textContent = o.body || '';
+  if (hint) { hint.textContent = o.hint || ''; hint.hidden = !o.hint; }
+  if (dwrap && detail) {
+    const d = o.detail || '';
+    detail.textContent = d;
+    dwrap.hidden = !d;
+  }
+  const box = $('#errorBox');
+  if (box) box.hidden = false;
+  lastErrorText = [o.title, o.body, o.hint, o.detail].filter(Boolean).join('\n');
+}
+
+let lastErrorText = '';
+
+/* ترجمة أي خطأ لرسالة تقول السبب واللي يتعمل */
+function explainError(e) {
+  const raw = String((e && e.message) || e || '');
+  const status = (e && typeof e.status === 'number') ? e.status : 0;
+  const code = (e && e.code) || '';
+  const detail = [status ? 'HTTP ' + status : '', code, raw].filter(Boolean).join(' · ').slice(0, 300);
+
+  if (e && e.name === 'AbortError') return null; // المستخدم وقف بنفسه
+  if (/Failed to fetch|Load failed|NetworkError|network connection was lost|The Internet connection appears to be offline|fetch failed|net::ERR/i.test(raw)) {
+    return { title: 'القراءة اتقطعت قبل ما تخلص', body: 'الطلب قطع قبل ما الموديل يرجّع النتيجة — غالبًا النت فصل، أو الشاشة اتقفلت / التطبيق راح للخلفية في نص القراءة.',
+      hint: 'سيّب الشاشة مفتوحة والنت شغال وجرّب تاني. لو الورقة كبيرة، اقراها على جزئين.', detail: detail };
+  }
+  if (/could not be decoded|InvalidStateError|unsupported image|The source image/i.test(raw)) {
+    return { title: 'الملف مش مقروء', body: 'الملف ده مش صورة مدعومة أو تالف.',
+      hint: 'جرّب صورة JPG أو PNG من الجاليري، أو صوّر الورقة تاني بالكاميرا.', detail: detail };
+  }
+  if (status === 429) {
+    const daily = /يومي|daily/i.test(raw);
+    return { title: daily ? 'خلص حد الاستخدام النهاردة' : 'طلبات كتير في وقت قصير',
+      body: raw || (daily ? 'التطبيق وصل لحد الاستخدام اليومي.' : 'بعتنالك طلبات كتير ورا بعض.'),
+      hint: daily ? 'جرّب تاني بكرة إن شاء الله، أو حط مفتاحك الخاص من الإعدادات واقرا على طول.' : 'استنى دقيقة وجرّب تاني.', detail: detail };
+  }
+  if (status >= 500) {
+    return { title: 'الموديل مشغول دلوقتي', body: 'خدمة القراءة (جوجل) مش متاحة للحظة أو بترجّع خطأ.',
+      hint: 'استنى دقيقة وجرّب تاني. لو تكرر، جرّب تقرأ الورقة على جزئين أو استخدم «الأدق» من الإعدادات.', detail: detail };
+  }
+  if (status === 400 && /API key/i.test(raw)) {
+    return { title: 'المفتاح مش شغال', body: 'المفتاح اللي في الإعدادات مرفوض.',
+      hint: 'امسح المفتاح من الإعدادات (التطبيق شغال من غيره)، أو حط مفتاح صحيح من Google AI Studio.', detail: detail };
+  }
+  if (status === 404 || /not found|is not found|no longer available/i.test(raw)) {
+    return { title: 'الموديل غير متاح', body: 'اسم الموديل اللي في الإعدادات مش موجود عند جوجل (اتغير أو اتوقف).',
+      hint: 'افتح الإعدادات، امسح خانة «الموديل» (سيبه فاضي) واحفظ — التطبيق هيرجع للموديل الافتراضي.', detail: detail };
+  }
+  if (status === 400 && /bad_model|bad_payload|bad_json/i.test(raw)) {
+    return { title: 'طلب غير صالح', body: 'التطبيق بعت طلب مش مفهوم للسيرفر.',
+      hint: 'اقفل التطبيق وافتحه تاني وجرّب. لو تكرر، ابعت التفاصيل دي للمساعدة.', detail: detail };
+  }
+  if (/MAX_TOKENS|الرد اتقطع/i.test(raw)) {
+    return { title: 'الورقة كبيرة على قراءة واحدة', body: 'رد الموديل اتقطع لأن الجدول فيه صفوف/أعمدة كتير في صفحة واحدة.',
+      hint: 'صوّر الورقة على جزئين (النص الأول والنص التاني) وضيفهم في القايمة مع بعض.', detail: detail };
+  }
+  if (/JSON|رد فاضي|empty/i.test(raw)) {
+    return { title: 'رد الموديل مش مفهوم', body: 'الموديل رجّع رد مش صالح (مش JSON أو فاضي).',
+      hint: 'جرّب تاني. لو تكرر، غيّر جودة القراءة من الإعدادات أو جرّب صورة أوضح.', detail: detail };
+  }
+  if (/مفيش صفحات|مرجّعش أي صفوف/.test(raw)) {
+    return { title: 'مفيش جدول اتقرأ', body: raw, hint: 'اتأكد إن الصورة فيها جدول واضح، وصوّرها أقرب وبإضاءة أحسن.', detail: detail };
+  }
+  return { title: 'حصلت مشكلة والقراءة وقفت', body: raw || 'خطأ غير معروف.', hint: 'جرّب تاني. ولو المشكلة فضلت، ابعت تفاصيل الخطأ دي للمساعدة.', detail: detail };
 }
 function setBusy(b) {
   state.busy = b;
@@ -1165,6 +1235,7 @@ $('#btnDir').onclick = () => {
   renderGrid();
   saveLast();
 };
+$('#btnCopyErr').onclick = () => copyText(lastErrorText || '', $('#btnCopyErr'));
 $('#btnRetry').onclick = () => {
   $('#errorBox').hidden = true;
   if (state.lastFiles) start(state.lastFiles);
