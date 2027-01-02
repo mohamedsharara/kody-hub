@@ -213,3 +213,22 @@ th.grp-id{ background:#0f766e; color:#fff; font-weight:800; }
 .review-bar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#fff7ed; border:1px solid #fdba74; border-radius:12px; padding:10px 14px; margin:10px 0; }
 .review-bar .rb-text{ flex:1; color:#7c2d12; font-weight:700; font-size:14px; }
 .review-bar .btn{ padding:6px 14px; }
+
+/* ===== قايمة الصور المضافة ===== */
+.queue{margin-top:14px; border-top:1px solid var(--line); padding-top:12px}
+.queue-head{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap}
+.queue-head b{font-size:14px}
+.queue-actions{display:flex; gap:6px; flex-wrap:wrap}
+.queue-actions .btn{padding:7px 10px; font-size:12.5px}
+.queue-list{list-style:none; margin:0 0 10px; padding:0; display:flex; flex-direction:column; gap:8px}
+.q-item{display:flex; align-items:center; gap:10px; background:#f9fafb; border:1px solid var(--line); border-radius:11px; padding:6px 8px}
+.q-num{width:22px; height:22px; flex:0 0 22px; border-radius:50%; background:var(--brand); color:#fff; font-size:12px; display:flex; align-items:center; justify-content:center}
+.q-thumb{width:44px; height:44px; flex:0 0 44px; border-radius:8px; overflow:hidden; background:#fff; border:1px solid var(--line); display:flex; align-items:center; justify-content:center}
+.q-thumb img{width:100%; height:100%; object-fit:cover; display:block}
+.q-pdf{font-size:10px; font-weight:700; color:var(--bad)}
+.q-meta{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; text-align:start}
+.q-meta b{font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.q-meta small{color:var(--muted); font-size:11.5px}
+.q-del{flex:0 0 auto; width:32px; height:32px; border-radius:9px; border:1px solid var(--line); background:#fff; color:var(--bad); font-size:14px; cursor:pointer}
+.q-del:active{transform:translateY(1px)}
+.btn.wide{width:100%; margin-bottom:6px}

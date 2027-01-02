@@ -32,11 +32,28 @@
     <div id="drop" class="drop" tabindex="0">
       <div class="drop-icon" aria-hidden="true"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="1.4" stroke-linecap="round"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h4"/></svg></div>
       <p class="drop-title">اسحب صورة أو PDF هنا</p>
-      <p class="drop-sub">أو اضغط للاختيار من الملفات — تقدر تختار أكثر من صورة</p>
+      <p class="drop-sub">أو اضغط للاختيار — تقدر تختار كذا صورة مرة واحدة، وكلهم يطلعوا في نفس ملف الإكسل</p>
       <div class="row">
-        <button class="btn primary" id="btnPick">اختر ملف</button>
+        <button class="btn primary" id="btnPick">إضافة صور</button>
         <button class="btn" id="btnCamera">صوّر الجدول</button>
       </div>
+    </div>
+
+    <!-- ===== الصور المضافة ===== -->
+    <div id="queueWrap" class="queue" hidden>
+      <div class="queue-head">
+        <b id="queueCount">مفيش صور مضافة</b>
+        <span class="queue-actions">
+          <button class="btn ghost" id="btnPickMore" type="button">+ إضافة صور</button>
+          <button class="btn ghost bad" id="btnClearQueue" type="button">مسح الكل</button>
+        </span>
+      </div>
+      <ul id="queueList" class="queue-list"></ul>
+      <button class="btn primary wide" id="btnStartRead" type="button">ابدأ القراءة</button>
+      <p class="hint">كل الصور اللي في القايمة بتتقرأ بالترتيب وتنزل في نفس ملف الإكسل.</p>
+    </div>
+
+    <div hidden>
       <p class="hint" id="keyHint" hidden>
         محتاج مفتاح API أولاً. اضغط ⚙ فوق وحطّ المفتاح (مجاني من Google AI Studio).
       </p>
@@ -129,10 +146,10 @@
     <label class="field">
       <span>جودة القراءة</span>
       <select id="inpQuality">
-        <option value="fast">سريع (الافتراضي) — مناسب لمعظم الأوراق</option>
-        <option value="accurate">أدق — للخط اليدوي الصعب (أبطأ، وحد الاستخدام اليومي أقل)</option>
+        <option value="fast">عادي (الافتراضي) — بيقرا الأرقام بدقة</option>
+        <option value="accurate">أدق — للخط اليدوي الصعب (أبطأ)</option>
       </select>
-      <small>لو الموديل الأدق مش متاح، التطبيق بيرجع للسريع ويقولك.</small>
+      <small>لو الموديل المطلوب مش متاح، التطبيق بيرجع لموديل تاني ويقولك.</small>
     </label>
 
     <label class="field" id="fModel">

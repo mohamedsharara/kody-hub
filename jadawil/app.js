@@ -13,7 +13,7 @@ const PROXY_URL = 'https://jadawil-proxy.sharara-el-elm.workers.dev';
 const DEFAULTS = {
   provider: 'gemini',
   apiKey: '',
-  model: 'gemini-3.5-flash-lite',
+  model: 'gemini-3.5-flash',
   quality: (localStorage.getItem('jadawil.quality.v1') || 'fast'),
   baseUrl: '',
   verify: false,
@@ -86,7 +86,7 @@ function closeSettings() { modal.hidden = true; }
 function syncProviderUI() {
   const isGemini = $('#inpProvider').value === 'gemini';
   $('#fBase').hidden = isGemini;
-  $('#inpModel').placeholder = isGemini ? 'gemini-3.5-flash-lite' : 'qwen2.5-vl-72b-instruct:free';
+  $('#inpModel').placeholder = isGemini ? 'gemini-3.5-flash' : 'qwen2.5-vl-72b-instruct:free';
   $('#btnClear').hidden = !S.apiKey;
 }
 $('#btnSettings').onclick = openSettings;
@@ -100,7 +100,7 @@ $('#btnSaveSettings').onclick = () => {
   S.apiKey = $('#inpKey').value.trim();
   S.quality = $('#inpQuality').value === 'accurate' ? 'accurate' : 'fast';
   localStorage.setItem('jadawil.quality.v1', S.quality);
-  S.model = $('#inpModel').value.trim() || (S.provider === 'gemini' ? (S.quality === 'accurate' ? 'gemini-3.8-flash' : 'gemini-3.5-flash-lite') : '');
+  S.model = $('#inpModel').value.trim() || (S.provider === 'gemini' ? (S.quality === 'accurate' ? 'gemini-3.8-flash' : 'gemini-3.5-flash') : '');
   S.baseUrl = $('#inpBase').value.trim();
   S.verify = $('#inpVerify').checked;
   S.absent = $('#inpAbsent').checked;
@@ -180,12 +180,65 @@ syncMuteBtn();
 /* ---------------- قراءة الملفات ---------------- */
 const fileInput = $('#fileInput');
 const cameraInput = $('#cameraInput');
+
+/* قايمة الصور المضافة: المستخدم يضيف كذا صورة، يشيل اللي مش عاجبه، وبعدين يبدأ القراءة */
+const queue = [];
+let queueSeq = 0;
+const IMG_RE = /\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i;
+function isSupportedFile(f) {
+  if (!f) return false;
+  if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')) return true;
+  return (f.type && f.type.indexOf('image/') === 0) || IMG_RE.test(f.name || '');
+}
+function addToQueue(list) {
+  const files = [...list].filter(isSupportedFile);
+  for (const f of files) {
+    queue.push({ id: ++queueSeq, file: f, url: (f.type && f.type.indexOf('image/') === 0) ? URL.createObjectURL(f) : '' });
+  }
+  renderQueue();
+  return files.length;
+}
+function removeFromQueue(id) {
+  const i = queue.findIndex(q => q.id === id);
+  if (i < 0) return;
+  if (queue[i].url) { try { URL.revokeObjectURL(queue[i].url); } catch (e) { } }
+  queue.splice(i, 1);
+  renderQueue();
+}
+function clearQueue() {
+  queue.forEach(q => { if (q.url) { try { URL.revokeObjectURL(q.url); } catch (e) { } } });
+  queue.length = 0;
+  renderQueue();
+}
+function renderQueue() {
+  const wrap = $('#queueWrap'), list = $('#queueList'), count = $('#queueCount');
+  if (!wrap || !list) return;
+  const n = queue.length;
+  wrap.hidden = n === 0;
+  if (count) count.textContent = n === 0 ? 'مفيش صور مضافة' : n === 1 ? 'صورة واحدة مضافة' : `${n} صور مضافة`;
+  list.innerHTML = queue.map((q, i) => {
+    const isPdf = q.file.type === 'application/pdf' || /\.pdf$/i.test(q.file.name || '');
+    const name = esc(q.file.name || `صورة ${i + 1}`);
+    const size = q.file.size ? `${Math.max(1, Math.round(q.file.size / 1024))} ك.ب` : '';
+    const thumb = q.url ? `<img src="${q.url}" alt="">` : `<span class="q-pdf">PDF</span>`;
+    return `<li class="q-item" data-id="${q.id}">
+      <span class="q-num">${i + 1}</span>
+      <span class="q-thumb">${thumb}</span>
+      <span class="q-meta"><b>${name}</b><small>${isPdf ? 'PDF — كل الصفحات' : size}</small></span>
+      <button class="q-del" type="button" data-del="${q.id}" title="شيل الملف ده" aria-label="شيل">✕</button>
+    </li>`;
+  }).join('');
+  list.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => removeFromQueue(Number(b.dataset.del)); });
+}
 $('#btnPick').onclick = e => { e.stopPropagation(); fileInput.click(); };
+$('#btnPickMore').onclick = e => { e.stopPropagation(); fileInput.click(); };
 $('#btnCamera').onclick = e => { e.stopPropagation(); cameraInput.click(); };
 $('#drop').onclick = () => fileInput.click();
 $('#drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } };
-fileInput.onchange = () => { if (fileInput.files.length) start(fileInput.files); };
-cameraInput.onchange = () => { if (cameraInput.files.length) start(cameraInput.files); };
+fileInput.onchange = () => { if (fileInput.files.length) { addToQueue(fileInput.files); fileInput.value = ''; } };
+cameraInput.onchange = () => { if (cameraInput.files.length) { addToQueue(cameraInput.files); cameraInput.value = ''; } };
+$('#btnClearQueue').onclick = () => { if (queue.length && confirm('تشيل كل الملفات المضافة؟')) clearQueue(); };
+$('#btnStartRead').onclick = () => { if (!queue.length || state.busy) return; start(queue.map(q => q.file)); };
 
 ['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => {
   e.preventDefault(); $('#drop').classList.add('over');
@@ -195,7 +248,7 @@ cameraInput.onchange = () => { if (cameraInput.files.length) start(cameraInput.f
 }));
 $('#drop').addEventListener('drop', e => {
   const f = e.dataTransfer?.files;
-  if (f && f.length) start(f);
+  if (f && f.length) addToQueue(f);
 });
 
 async function fileToImagePage(file) {
@@ -249,7 +302,14 @@ const SYSTEM_PROMPT = `أنت محرّك دقيق لتحويل صور الجدا
 3) كل صف يجب أن يحتوي نفس عدد الأعمدة بالضبط. الخانة الفارغة تُكتب "" وليست null.
 4) لا تحذف صفًا، ولا تدمج صفين، ولا تخترع اسمًا أو رقمًا غير موجود. عدد الصفوف في الناتج لازم يساوي عدد صفوف البيانات المرئية.
 5) إذا كانت خانة غير مقروءة بشكل قاطع اكتب فيها "؟" بدل التخمين.
-6) الأعمدة: استخدم عناوين الأعمدة كما هي مكتوبة في رأس الجدول. لو مفيش رأس واضح، سمّها "عمود 1"، "عمود 2"…`;
+6) الأعمدة: استخدم عناوين الأعمدة كما هي مكتوبة في رأس الجدول. لو مفيش رأس واضح، سمّها "عمود 1"، "عمود 2"…
+11) الأرقام العربية بخط اليد — راجع الشكل ده قبل ما تكتب أي رقم:
+   ٠ = نقطة أو دايرة صغيرة فاضية → صفر.
+   ٥ = دايرة أو شكل قلب صغير → خمسة، ومش صفر أبدًا.
+   ١٥ = خمسة عشر (مش عشرة). ١٦ = ستة عشر (مش ثلاثة عشر). ١٣ = ثلاثة عشر. ١٤ = أربعة عشر.
+   ٦ = زي ٧، ٧ = زي V، ٨ = زي ^، ٩ = زي 9، ٤ = زي ٣ مقلوبة، ٣ = زي ٣، ٢ = زي ٢.
+12) اقرأ كل خانة رقمية رقم رقم واكتب كل الأرقام اللي شايفها فيها. الخانة اللي فيها رقمين لازم يطلع منها رقمين، وممنوع تسيب رقم منهم أو تحوّل ٥ لـ٠.
+13) قبل ما ترجّع الإجابة راجع كل خانة رقمية تاني: هل الرقم اللي كتبته شكله زي اللي في الصورة بالظبط؟`;
 const ABSENT_RULE = `
 7) الغياب: الطالب الغائب تُكتب درجاته بحرف أو شخبطة (غالبًا "س") بدل الأرقام، أو يُظلَّل صفه بقلم تحديد، أو تُخطَّ خاناته الخمس بخط أحمر.
    في هذه الحالة اكتب "غ" في خانات الدرجات الخمس (الاختبارات الشهرية، المواظبة، الواجبات، التقييم الأسبوعي، الدرجة النهائية) واكتب "غياب" في عمود الملاحظات. لا تترك خانات صف الغياب فارغة.
@@ -379,8 +439,9 @@ async function withRetry(fn, tries = 3) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const FAST_MODEL = 'gemini-3.5-flash-lite';
-const ACCURATE_MODEL = 'gemini-3.8-flash';
+const FAST_MODEL = 'gemini-3.5-flash';        // الافتراضي: دقيق في الأرقام المكتوبة بخط اليد
+const ACCURATE_MODEL = 'gemini-3.8-flash';    // الأدق (أبطأ)
+const LITE_MODEL = 'gemini-3.5-flash-lite';   // احتياطي سريع لما التانيين يكونوا مشغولين
 let activeModel = null;
 let usedModel = '';
 let degradedFrom = '';
@@ -389,11 +450,15 @@ async function callModel(img, prompt) {
   if (S.provider !== 'gemini') return withRetry(() => callOpenAICompat(img, prompt));
   const preferred = S.quality === 'accurate' ? ACCURATE_MODEL : FAST_MODEL;
   const first = activeModel || preferred;
-  // الأدق أولًا ثم السريع. السريع مايطلعش للأدق (أبطأ وأقل حدًا) إلا لو المستخدم اختاره.
-  const chain = S.quality === 'accurate' ? [first, FAST_MODEL] : [first];
-  if (!chain.includes(preferred)) chain.unshift(preferred);
+  // الافتراضي (3.5-flash) بيقرأ الأرقام بدقة، والأدق (3.8) لو المستخدم اختاره،
+  // والاحتياطي السريع (flash-lite) بس لما الموديلات الأحسن تكون مشغولة.
+  const chain = S.quality === 'accurate'
+    ? [first, ACCURATE_MODEL, FAST_MODEL, LITE_MODEL]
+    : [first, FAST_MODEL, LITE_MODEL];
+  const uniq = [];
+  for (const m of chain) if (!uniq.includes(m)) uniq.push(m);
   let lastErr = null;
-  for (const m of chain) {
+  for (const m of uniq) {
     try {
       const out = await withRetry(() => callGemini(img, prompt, m));
       if (m !== preferred) { degradedFrom = preferred; setProgress($('#progTitle').textContent, `الموديل ${preferred} مشغول — شغّال على ${m}`); }
@@ -667,7 +732,9 @@ async function start(fileList) {
     const total = state.sheets.reduce((n, sh) => n + sh.rows.length, 0);
     notifyDone(true, `تمت القراءة — ${total} صف جاهز للمراجعة.`);
     if (usedModel) {
-      const nm = usedModel === 'gemini-3.8-flash' ? 'الأدق (3.8)' : usedModel === 'gemini-3.5-flash-lite' ? 'السريع (3.5)' : usedModel;
+      const nm = usedModel === 'gemini-3.8-flash' ? 'الأدق (3.8-flash)'
+        : usedModel === 'gemini-3.5-flash' ? 'العادي (3.5-flash)'
+        : usedModel === 'gemini-3.5-flash-lite' ? 'السريع (3.5-flash-lite) — راجع الأرقام كويس' : usedModel;
       const msg = degradedFrom
         ? `الموديل المستخدم: ${nm} — لأن ${degradedFrom === 'gemini-3.8-flash' ? 'الأدق' : degradedFrom} كان مشغول. لو النتيجة مش دقيقة جرّب تاني بعد شوية.`
         : `الموديل المستخدم: ${nm}.`;
@@ -1078,6 +1145,7 @@ $('#btnNew').onclick = () => {
   if (state.busy) return;
   if (state.sheets.length && !confirm('هيتم مسح الجدول الحالي والبدء من جديد. متأكد؟')) return;
   state.sheets = []; state.flags.clear(); state.lastFiles = null; state.active = 0;
+  clearQueue();
   $('#result').hidden = true;
   $('#start').hidden = false;
   $('#quality').hidden = true;
